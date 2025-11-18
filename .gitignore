@@ -1,0 +1,14 @@
+# Bytecode und kompilierte Python-Dateien
+__pycache__/
+*.pyc
+
+# Build-Artefakte (von pyproject.toml)
+dist/
+build/
+
+# Datenordner
+data/
+
+# Virtuelle Umgebungen
+.venv/
+venv/
