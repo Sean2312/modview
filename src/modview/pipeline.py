@@ -152,23 +152,31 @@ class ModPipeline:
         except Exception as e:
             raise ValueError(f"Error loading: {path}: {e}")
         
-    def filter_reference_by_gene(self, gene: str) -> None:
+    def filter_reference(self, gene_name: Optional[str] = None, transcript_id: Optional[str] = None) -> None:
         """
-        Lazily filters the reference for a specific gene and necessary columns. 
+        Lazily filters the reference for a specific gene_name or transcript_id. 
 
-        :param gene:
+        :param gene_name:
             Name of the gene to filter the reference by.
+        :param transcript_id:
+            ID of the transcript to filter the refenrence by.
         :side effect: 
             Populates 'self.reference' with the lazily filtered reference.
-
-        TODO: Impelment lazy filtering for gene name
-        ! Later for trancript ID or chr:start-end 
         """
 
-        if not gene or not isinstance(gene, str):
-            raise ValueError("Gene must be a non-empty string")
+        # XOR: exactly one must be provided
+        if (gene_name is None) == (transcript_id is None):
+            raise ValueError("Provide exactly one of 'gene_name' or 'transcript_id'")
+        
+        if gene_name is not None:
+            if not isinstance(gene_name, str) or not gene_name.strip():
+                raise ValueError("gene_name must be non-empty string")
+            condition = pl.col("Additional_Key_Value_Pairs").str.contains(f'gene_name "{gene_name}"')
 
-        condition_gene = pl.col("Additional_Key_Value_Pairs").str.contains(f'gene_name "{gene}"')
+        if transcript_id is not None:
+            if not isinstance(transcript_id, str) or not transcript_id.strip():
+                raise ValueError("transcript_id must be non-empty string")
+            condition = pl.col("Additional_Key_Value_Pairs").str.contains(f'transcript_id "{transcript_id}"')
 
         NECESSARY_COLS = [
             "Chromosome", "Feature_Type", "Start",
@@ -178,17 +186,15 @@ class ModPipeline:
         self.reference = (
             self.reference
                 .select(NECESSARY_COLS)
-                .filter(condition_gene)
+                .filter(condition)
         )
 
-        print(f"Successfully applied filter: Gene name : {gene} ")
+        if gene_name is not None: 
+            print(f"Successfully applied filter: gene_name : {gene_name} ")
+        else:
+            print(f"Successfully applied filter: transcript_id : {transcript_id} ")
 
         return self
-
-        # ! Need to extract gene data when LazyFrame is collected
-        # chromosome, gene_start, gene_end, exons = _extract_gene_data(reference_filtered)
-        # modview = ModView(chromosome, gene, gene_start, gene_end, exons)
-
 
     def annotate(self, modview: ModView) -> ModView: 
         """

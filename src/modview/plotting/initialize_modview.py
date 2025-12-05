@@ -15,7 +15,7 @@ def initialize_modview(modview: ModView) -> go.Figure:
             f"<b>{bf.name}",
             "" 
         ]
-    titles.append("<b>Gene Model</b>")
+    titles.append(f"<b>{modview.gene_name}</b>")
 
     row_heights = []
     for _ in modview.bedfiles:
