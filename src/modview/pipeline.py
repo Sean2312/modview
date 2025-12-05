@@ -1,6 +1,6 @@
 from typing import Optional
 from modview.data_structures import BedFile, FilterConfig, ModView
-from modview.helper import _select_essential_columns, _extract_gene_data, _filter_reference_by_cols
+from modview.helper import _select_essential_columns, _extract_gene_data
 from pathlib import Path
 import polars as pl
 import pyranges as pr 
@@ -29,6 +29,8 @@ class ModPipeline:
             Separator used when reading the BED file. Default is tab.
         :side effect: 
             Populates 'self.samples' with the file names mapping to 'BedFile' objects.
+        
+        ? Lazy loading 
         """
 
         if not files_by_condition:
@@ -103,14 +105,17 @@ class ModPipeline:
 
     def load_reference(self, gencode_path: Path, sep: str = "\t") -> None:
         """
-        Loads GENCODE reference and renames columns according to GENCODE convetions.
+        Loads GENCODE reference lazily and renames columns according to GENCODE convetions.
 
         :param gencode_path:
             Path to the reference .gtf or .gff file.
         :param sep:
             Separator used when reading the .gtf/.gff file. Default is tab.
         :side effect:
-            Populates 'self.reference' with a polars DataFrame of the gencode_path.
+            Populates 'self.reference' with a polars LazyFrame of the gencode_path.
+
+        TODO: Implement lazy loading of reference
+        ! Implement trancriptome loading and chr:start-end loading
         """
     
         if not gencode_path:
@@ -121,6 +126,9 @@ class ModPipeline:
             raise ValueError(f"{path} is not a file")
         if path.suffix not in [".gtf", ".gff"]:
             raise ValueError(f"{path}: {path.suffix} is not a valid file format")
+        # Size in bytes
+        if path.stat().st_size == 0:
+            raise ValueError(f"{path} is empty")
 
         GENCODE_COLUMNS = [
             "Chromosome", "Annotation_Source", "Feature_Type",
@@ -128,52 +136,59 @@ class ModPipeline:
             "Genomic_Phase", "Additional_Key_Value_Pairs"
         ]
 
-        try:
-            reference = pl.read_csv(
-                gencode_path, separator=sep, 
-                has_header=False, comment_prefix="#", 
+        try: 
+            # Lazy loading
+            self.reference = pl.scan_csv(
+                path,
+                separator=sep,
+                has_header=False,
+                comment_prefix="#",
                 new_columns=GENCODE_COLUMNS
             )
 
-            if reference.is_empty():
-                raise ValueError(f"{path} is empty")
-            
-            self.reference = reference
-            print(f"Successfully loaded: {path}")
+            print(f"Succesfully lazy loaded: {path}")
+            return self
         
         except Exception as e:
             raise ValueError(f"Error loading: {path}: {e}")
         
-    def filter_reference_by_gene(self, gene: str) -> ModView:
+    def filter_reference_by_gene(self, gene: str) -> None:
         """
-        Filters the reference for a specific gene and only keeps necessary columns. 
+        Lazily filters the reference for a specific gene and necessary columns. 
 
         :param gene:
             Name of the gene to filter the reference by.
-        :returns: 
-            ModView object.
         :side effect: 
-            Populates 'self.reference' with the filtered reference containing only necessary columns.
+            Populates 'self.reference' with the lazily filtered reference.
+
+        TODO: Impelment lazy filtering for gene name
+        ! Later for trancript ID or chr:start-end 
         """
 
-        if self.reference.is_empty():
-            raise ValueError(f"Reference is empty")
-        if not gene:
-            raise ValueError("No gene to filter for was provided")
-        
-        reference_filtered = self.reference.filter(
-            pl.col("Additional_Key_Value_Pairs").str.contains(f'gene_name "{gene}"')
+        if not gene or not isinstance(gene, str):
+            raise ValueError("Gene must be a non-empty string")
+
+        condition_gene = pl.col("Additional_Key_Value_Pairs").str.contains(f'gene_name "{gene}"')
+
+        NECESSARY_COLS = [
+            "Chromosome", "Feature_Type", "Start",
+            "End", "Strand", "Additional_Key_Value_Pairs"
+        ]
+
+        self.reference = (
+            self.reference
+                .select(NECESSARY_COLS)
+                .filter(condition_gene)
         )
-        if reference_filtered.is_empty():
-            raise ValueError(f"No data regarding '{gene}' could be found in the reference")
-        
-        chromosome, gene_start, gene_end, exons = _extract_gene_data(reference_filtered)
-        modview = ModView(chromosome, gene, gene_start, gene_end, exons)
 
-        self.reference = _filter_reference_by_cols(reference_filtered)
-        print(f"Successfully filtered: Reference for {gene} to {len(self.reference)} positions")
+        print(f"Successfully applied filter: Gene name : {gene} ")
 
-        return modview
+        return self
+
+        # ! Need to extract gene data when LazyFrame is collected
+        # chromosome, gene_start, gene_end, exons = _extract_gene_data(reference_filtered)
+        # modview = ModView(chromosome, gene, gene_start, gene_end, exons)
+
 
     def annotate(self, modview: ModView) -> ModView: 
         """
@@ -182,13 +197,21 @@ class ModPipeline:
         :side-effect:
             Populates bedfile.dataframe with annotated positions.
             Stores all annotated BedFile objects in modview.bedfiles.
+
+        TODO: Annotate will collect the queries and do annotation with pyranges 
         """
 
         if not self.samples:
             raise ValueError("No .bed files are loaded")
+        
+        # Execute all lazy operations
+        self.reference = self.reference.collect()
         if self.reference.is_empty():
             raise ValueError("Reference is empty")
     
+        chromosome, gene_name, gene_start, gene_end, exons = _extract_gene_data(self.reference)
+        modview = ModView(chromosome, gene_name, gene_start, gene_end, exons)
+
         try:
             # Convert GENCODE 1-based start to 0-based for PyRanges
             reference_zero_based = self.reference.with_columns(
@@ -210,6 +233,7 @@ class ModPipeline:
                 if unique_pos.is_empty():
                     raise ValueError(f"Empty annotation for sample {name}")
 
+                # ! Don't mutate the original bedfile 
                 bedfile.dataframe = unique_pos 
                 annotated_bedfiles.append(bedfile)
 
@@ -222,4 +246,6 @@ class ModPipeline:
 
         except Exception as e:
             print(f"Error annotating sample: {e}")
+
+    # ! Add modification distinction 
 

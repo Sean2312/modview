@@ -22,11 +22,10 @@ for name, bedfile in pipeline.samples.items():
 
 pipeline.apply_filter_config()
 pipeline.load_reference("/Users/lennartbraun/Master/modview/tests/data/gencode.v49.annotation.gtf")
-modview = pipeline.filter_reference_by_gene("BRCA1")
+modview = pipeline.filter_reference_by_gene("METTL3")
 
 modview= pipeline.annotate(modview)
 
-#initialize_modview(modview)
 print(modview.bedfiles)
 fig1= initialize_modview(modview)
 fig1 = add_traces(fig1, modview)
