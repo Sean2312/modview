@@ -22,8 +22,8 @@ for name, bedfile in pipeline.samples.items():
 
 pipeline.apply_filter_config()
 pipeline.load_reference("/Users/lennartbraun/Master/modview/tests/data/gencode.v49.annotation.gtf")
-modview = pipeline.filter_reference_by_gene("METTL3")
-
+#modview = pipeline.filter_reference(gene_name="METTL3")
+modview = pipeline.filter_reference(transcript_id="ENST00000298717.9")
 modview= pipeline.annotate(modview)
 
 print(modview.bedfiles)

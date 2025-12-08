@@ -17,31 +17,40 @@ def _select_essential_columns(bed_file: pl.DataFrame) -> pl.DataFrame:
 
     return bed_file.select(available_essential)
 
-def _extract_gene_data(reference: pl.DataFrame) -> tuple[str, str, int, int, list[tuple[int, int]]]:
+def _initialize_modview(reference: pl.DataFrame, mode: str) -> tuple[str, str, int, int, list[tuple[int, int]]]:
     """
-    Extracts data about the gene to populate the ModView object.
-    Ectracted data: chromosome, gene_start, gene_end, exon_ranges.
+    Extracts data about the target gene or transcript to popualte the ModView object.
 
-    :returns:
-        chromosome, gene_name, gene_start, gene_end and a list of exon_start and exon_end tuples.
+    
+    :param reference:
+        Reference 
+    :type reference: pl.DataFrame
+    :return: Beschreibung
+    :rtype: tuple[str, str, int, int, list[tuple[int, int]]]
     """
 
-    gene_row = reference.filter(pl.col("Feature_Type") == "gene")
-    if gene_row.is_empty():
-        raise ValueError("No gene-level annotation found")
+    row = reference.filter(pl.col("Feature_Type") == f"{mode}")
+    if row.is_empty():
+        raise ValueError(f"No transcript-level annotation found")
+    
+    if mode == "gene":
+        name = (
+            row["Additional_Key_Value_Pairs"]
+            .str.extract(r'gene_name "([^"]+)"')
+            .item()
+        )
+    else: 
+        name = (
+            row["Additional_Key_Value_Pairs"]
+            .str.extract(r'transcript_id "([^"]+)"')
+            .item()
+        )
+    
+    start = int(row["Start"].min())
+    start_zero = start - 1
+    end = int(row["End"].max())
 
-    gene_name = (
-        gene_row["Additional_Key_Value_Pairs"]
-        .str.extract(r'gene_name "([^"]+)"')
-        .item()
-    )
-
-    gene_start = int(gene_row["Start"].min())
-    # Convert to zero-based since annotation is done on zero-based dataframes
-    gene_start_zero_based = gene_start - 1 
-    gene_end = int(gene_row["End"].max())
-
-    chromosome = gene_row["Chromosome"].item()
+    chromosome = row["Chromosome"].item()
 
     exon_rows = reference.filter(pl.col("Feature_Type") == "exon")
     if exon_rows.is_empty():
@@ -55,7 +64,7 @@ def _extract_gene_data(reference: pl.DataFrame) -> tuple[str, str, int, int, lis
     exon_ranges.sort()
     merged_exons = _merge_overlapping_intervals(exon_ranges)
 
-    return chromosome, gene_name, gene_start_zero_based, gene_end, merged_exons
+    return chromosome, name, start_zero, end, merged_exons
 
 def _merge_overlapping_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """

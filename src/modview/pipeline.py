@@ -1,6 +1,6 @@
 from typing import Optional
 from modview.data_structures import BedFile, FilterConfig, ModView
-from modview.helper import _select_essential_columns, _extract_gene_data
+from modview.helper import _select_essential_columns, _extract_gene_data, _extract_transcript_data, _initialize_modview
 from pathlib import Path
 import polars as pl
 import pyranges as pr 
@@ -13,6 +13,7 @@ class ModPipeline:
         self.samples: dict[str, BedFile] = {}
         self.reference: Optional[pl.DataFrame] = None
         self.config: FilterConfig = FilterConfig() 
+        self.filter_mode: Optional[str] = None
 
     def load_bed_files(
             self,
@@ -169,11 +170,13 @@ class ModPipeline:
             raise ValueError("Provide exactly one of 'gene_name' or 'transcript_id'")
         
         if gene_name is not None:
+            self.filter_mode = "gene"
             if not isinstance(gene_name, str) or not gene_name.strip():
                 raise ValueError("gene_name must be non-empty string")
             condition = pl.col("Additional_Key_Value_Pairs").str.contains(f'gene_name "{gene_name}"')
 
         if transcript_id is not None:
+            self.filter_mode = "transcript"
             if not isinstance(transcript_id, str) or not transcript_id.strip():
                 raise ValueError("transcript_id must be non-empty string")
             condition = pl.col("Additional_Key_Value_Pairs").str.contains(f'transcript_id "{transcript_id}"')
@@ -214,9 +217,9 @@ class ModPipeline:
         self.reference = self.reference.collect()
         if self.reference.is_empty():
             raise ValueError("Reference is empty")
-    
-        chromosome, gene_name, gene_start, gene_end, exons = _extract_gene_data(self.reference)
-        modview = ModView(chromosome, gene_name, gene_start, gene_end, exons)
+        
+        chromosome, name, start, end, exons = _initialize_modview(self.reference, self.filter_mode)
+        modview = ModView(chromosome, name, start, end, exons)
 
         try:
             # Convert GENCODE 1-based start to 0-based for PyRanges
