@@ -1,6 +1,6 @@
 from typing import Optional
 from modview.data_structures import BedFile, FilterConfig, ModView
-from modview.helper import _select_essential_columns, _extract_gene_data, _extract_transcript_data, _initialize_modview
+from modview.helper import _select_essential_columns, _initialize_modview
 from pathlib import Path
 import polars as pl
 import pyranges as pr 
@@ -198,7 +198,48 @@ class ModPipeline:
             print(f"Successfully applied filter: transcript_id : {transcript_id} ")
 
         return self
+    
+    def filter_reference_chrom_pos(self, chromosome: str, start: int, end: int):
+        """
+        Docstring für filter_reference_chrom_pos
+        
+        :param self: Beschreibung
+        :param chromosome: Beschreibung
+        :type chromosome: str
+        :param start: Beschreibung
+        :type start: int
+        :param end: Beschreibung
+        :type end: int
+        """
 
+        if chromosome == "":
+            raise ValueError(f"Chromosome need to be a non-empty string")
+        if not chromosome.startswith("chr"):
+            chromosome = "chr" + chromosome
+
+        if not (start <= end): 
+            raise ValueError(f"Starting position needs to be smaller than the end position") 
+        
+        self.filter_mode = f"{chromosome}:{start}:{end}"
+        
+        NECESSARY_COLS = [
+            "Chromosome", "Feature_Type", "Start",
+            "End", "Strand", "Additional_Key_Value_Pairs"
+        ]
+        
+        self.reference = (
+            self.reference
+                .select(NECESSARY_COLS)
+                .filter(
+                    (pl.col("Chromosome") == f"{chromosome}") 
+                    & ((pl.col("Start") >= start) & (pl.col("End") <= end))
+                )
+        )
+
+        print(f"Successfully applied filter for chromsome_position: chr{chromosome}:{start}-{end}")
+
+        return self
+        
     def annotate(self, modview: ModView) -> ModView: 
         """
         Annotates RNA modification samples to the filtered reference.

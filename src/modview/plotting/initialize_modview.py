@@ -75,7 +75,7 @@ def initialize_modview(modview: ModView) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"<b>Genome Modification View</b><br>" + 
-                 f"<sub>{modview.chromosome}:{modview.gene_start:,}-{modview.gene_end:,}</sub>",
+                 f"<sub>{modview.chromosome}:{(modview.gene_start):,}-{modview.gene_end:,}</sub>",
             font=dict(size=18, color="#2C3E50"),
         ),
         height=350 + 180 * n_files,
