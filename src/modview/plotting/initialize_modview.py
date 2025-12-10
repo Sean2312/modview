@@ -7,27 +7,20 @@ def initialize_modview(modview: ModView) -> go.Figure:
     Initialize a ModView figure that is represented by a gene body.
     """
     n_files = len(modview.bedfiles)
-    total_rows = n_files * 2 + 1
+    total_rows = n_files + 1
 
-    titles = []
-    for bf in modview.bedfiles:
-        titles += [
-            f"<b>{bf.name}",
-            "" 
-        ]
+    titles = [f"<b>{bf.name}</b>" for bf in modview.bedfiles]
     titles.append(f"<b>{modview.gene_name}</b>")
 
-    row_heights = []
-    for _ in modview.bedfiles:
-        row_heights += [0.35, 0.35]
-    row_heights.append(0.08)
-
+    row_heights = [0.70 for _ in modview.bedfiles]  
+    row_heights.append(0.08)  
+    
     fig = make_subplots(
         rows=total_rows,
         cols=1,
         shared_xaxes=True,
         row_heights=row_heights,
-        subplot_titles=titles,
+        #subplot_titles=titles,
         vertical_spacing=0.03
     )
 

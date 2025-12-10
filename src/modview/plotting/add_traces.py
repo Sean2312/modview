@@ -18,12 +18,6 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
         "m" : ["m5C", "#ffa600"]
     }
     
-    coverage_colors = [
-        "#FF0800", "#FF4F00", "#00FF00", "#007FFF", 
-        "#8F00FF", "#993300", "#FFBF00", "#8C92AC"
-    ]
-    
-    
     for i, bedfile in enumerate(modview.bedfiles):
         df = bedfile.dataframe
         pos = (df["Start"] - modview.gene_start).to_list()
@@ -31,15 +25,15 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
         modfreq_bar_colors = [modification_colors.get(m)[1] for m in modification]
         coverage = df["Score"].to_list()
         modfreq = df["Percent_Modified"].to_list()
+        modfreq_proportional = [(m/100)*c for m, c in zip(modfreq, coverage)]
 
-        coverage_row = 2*i + 1
-        modfreq_row = 2*i + 2
+        row = i + 1
 
         fig.add_trace(go.Bar(
             x=pos,
             y=coverage,
             marker=dict(
-                color=coverage_colors[i],
+                color="gray",
                 line=dict(width=0),
                 opacity=0.85
             ),
@@ -48,28 +42,31 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             hovertemplate='<b>Position:</b> %{x}<br>' +
                          '<b>Coverage:</b> %{y}<br>' +
                          '<extra></extra>'
-        ), row=coverage_row, col=1)
+        ), row=row, col=1)
 
+        # Overlay bar
         fig.add_trace(go.Bar(
             x=pos,
-            y=modfreq,
+            y=modfreq_proportional,
             marker=dict(
                 color=modfreq_bar_colors,
-                #color=modfreq_colors[i],
                 line=dict(width=0),
                 opacity=0.85
             ),
             name=f"{bedfile.name} modification frequency",
             width=3,
             hovertemplate='<b>Position:</b> %{x}<br>' +
-                         '<b>Mod Freq:</b> %{y}%<br>' +
-                         '<b>Type:<b> %{customdata}<br>' +
+                         '<b>Mod Freq:</b> %{customdata[1]}%<br>' +
+                         '<b>Type:<b> %{customdata[0]}<br>' +
                          '<extra></extra>',
-            customdata=[modification_colors.get(m)[0] for m in modification]
-        ), row=modfreq_row, col=1)
+            customdata=list(zip(
+                [modification_colors.get(m)[0] for m in modification],  
+                modfreq                                                 
+            ))
+        ), row=row, col=1)
 
         fig.update_yaxes(
-            title_text="<b>Coverage</b>",
+            title_text=f"<b>{bedfile.name}<b>",
             title_font=dict(size=11),
             showgrid=True,
             gridwidth=1,
@@ -77,34 +74,19 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             zeroline=True,
             zerolinewidth=1,
             zerolinecolor='rgba(128,128,128,0.3)',
-            row=coverage_row, col=1
-        )
-        
-        fig.update_yaxes(
-            title_text="<b>Mod %</b>",
-            title_font=dict(size=11),
-            showgrid=True,
-            gridwidth=1,
-            gridcolor='rgba(128,128,128,0.15)',
-            zeroline=True,
-            zerolinewidth=1,
-            zerolinecolor='rgba(128,128,128,0.3)',
-            range=[0, 100],
-            row=modfreq_row, col=1
-        )
-
-        fig.update_xaxes(
-            showgrid=True,
-            gridwidth=1,
-            gridcolor='rgba(128,128,128,0.1)',
-            row=coverage_row, col=1
+            row=row, col=1
         )
         
         fig.update_xaxes(
             showgrid=True,
             gridwidth=1,
             gridcolor='rgba(128,128,128,0.1)',
-            row=modfreq_row, col=1
+            row=row, col=1
+        )
+        
+        fig.update_layout(
+            barmode="overlay",
+            barcornerradius="15"
         )
 
     return fig
