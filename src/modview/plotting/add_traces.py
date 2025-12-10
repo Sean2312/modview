@@ -7,19 +7,28 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
     Add coverage and modification frequency traces.
     """
 
+    modification_colors = {
+        "a" : ["m6A", "#003f5c"],
+        "69426" : ["Am", "#58508d"],
+        "17596" : ["Ino", "#8a508f"],
+        "17802" : ["pseU", "#bc5090"],
+        "19227" : ["Um", "#de5a79"],
+        "19229" : ["Gm" , "#ff6361"],
+        "19228" : ["Cm", "#ff8531"],
+        "m" : ["m5C", "#ffa600"]
+    }
+    
     coverage_colors = [
         "#FF0800", "#FF4F00", "#00FF00", "#007FFF", 
         "#8F00FF", "#993300", "#FFBF00", "#8C92AC"
     ]
     
-    modfreq_colors = [
-        "#960018", "#C04000", "#03C03C", "#0070BB",
-        "#8806CE", "#592720", "#B8860B", "#696969"
-    ]
-
+    
     for i, bedfile in enumerate(modview.bedfiles):
         df = bedfile.dataframe
         pos = (df["Start"] - modview.gene_start).to_list()
+        modification = df["Modified_Base_Code"].to_list()
+        modfreq_bar_colors = [modification_colors.get(m)[1] for m in modification]
         coverage = df["Score"].to_list()
         modfreq = df["Percent_Modified"].to_list()
 
@@ -45,7 +54,8 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             x=pos,
             y=modfreq,
             marker=dict(
-                color=modfreq_colors[i],
+                color=modfreq_bar_colors,
+                #color=modfreq_colors[i],
                 line=dict(width=0),
                 opacity=0.85
             ),
@@ -53,7 +63,9 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             width=3,
             hovertemplate='<b>Position:</b> %{x}<br>' +
                          '<b>Mod Freq:</b> %{y}%<br>' +
-                         '<extra></extra>'
+                         '<b>Type:<b> %{customdata}<br>' +
+                         '<extra></extra>',
+            customdata=[modification_colors.get(m)[0] for m in modification]
         ), row=modfreq_row, col=1)
 
         fig.update_yaxes(

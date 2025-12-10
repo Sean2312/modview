@@ -8,7 +8,7 @@ class BedFile:
     name: str
     condition: Optional[str] = None
     modification: Optional[str] = None
-    dataframe: Optional[pl.DataFrame] = None 
+    dataframe: Optional[pl.DataFrame] = None
 
     def validate(self) -> bool:
         if self.dataframe is None: 
@@ -38,4 +38,3 @@ class ModView:
     gene_end: int
     exons: list[tuple[int, int]]
     bedfiles: Optional[list[BedFile]] = None
-    fasta: Optional[str] = None  

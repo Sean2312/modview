@@ -247,8 +247,6 @@ class ModPipeline:
         :side-effect:
             Populates bedfile.dataframe with annotated positions.
             Stores all annotated BedFile objects in modview.bedfiles.
-
-        TODO: Annotate will collect the queries and do annotation with pyranges 
         """
 
         if not self.samples:
@@ -256,6 +254,7 @@ class ModPipeline:
         
         # Execute all lazy operations
         self.reference = self.reference.collect()
+
         if self.reference.is_empty():
             raise ValueError("Reference is empty")
         
@@ -296,6 +295,4 @@ class ModPipeline:
 
         except Exception as e:
             print(f"Error annotating sample: {e}")
-
-    # ! Add modification distinction 
 
