@@ -102,22 +102,23 @@ def initialize_modview(modview: ModView) -> go.Figure:
             xanchor='left',
             yanchor='top',
             bgcolor='rgba(255, 255, 255, 0.95)',
-            bordercolor='#34495E',
+            bordercolor="white",
+            #bordercolor='#34495E',
             borderwidth=1.5,
             itemclick=False,
             itemdoubleclick=False,
             font=dict(
                 family="Arial, sans-serif",
-                size=12,
+                size=15,
                 color="#2C3E50"
             ),
             title=dict(
                 text="<b>Modifications</b>",
-                font=dict(size=13, color="#2C3E50"),
+                font=dict(size=15, color="#2C3E50"),
                 side='top'
             ),
             itemsizing='constant',
-            itemwidth=40,
+            itemwidth=50,
             orientation='v',
             valign='middle',
             # Add some visual breathing room
