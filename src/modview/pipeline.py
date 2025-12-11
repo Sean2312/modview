@@ -21,18 +21,16 @@ class ModPipeline:
             sep: str = "\t",
         ) -> None:
         """
-        Loads multiple BED files grouped by condition type.
-        Renaming columns according to MODKIT conventions.
-    
+        Lazily Loads multiple .bed files grouped by condition, 
+        only keeping necessary columns.
+                
         :param files_by_condition: 
-            Dictionary mapping condition names to a list of file pahts.
+            Dictionaty mapping the condition name to a list of file paths.
         :param sep: 
-            Separator used when reading the BED file. Default is tab.
-        :side effect: 
-            Populates 'self.samples' with the file names mapping to 'BedFile' objects.
-        
-        ? Lazy loading 
-        """
+            Separator used when reading the .bed file. Default is tab.
+        :side effect:
+            Populates 'self.samples' with lazily loaded .bed files.
+        """        
 
         if not files_by_condition:
             raise ValueError("No files provided")
@@ -43,42 +41,52 @@ class ModPipeline:
             "Percent_Modified", "Nmod", "Ncanonical", "Nother",
             "Ndelete", "Nfail", "Ndiff", "Nnocall"
         ]
+
+        ESSENTIAL_COLUMNS = [
+            "Chromosome", "Start", "End",
+            "Modified_Base_Code", "Score", "Percent_Modified"
+        ]
         
-        bed_objects: dict[str, BedFile] = {}
+        bed_objects = {}
 
         for condition, paths in files_by_condition.items():
             for path in paths:
                 path = Path(path)
 
-                if not path.is_file():
+                if not path.is_file() or path.suffix != ".bed" :
                     raise ValueError(f"{path} is not a valid file")
-                if path.suffix != ".bed":
-                    raise ValueError(f"{path} is not a .bed file")
 
-                try:   
-                    df = pl.read_csv(path, separator=sep, has_header=False, new_columns=MODKIT_COLUMNS)
-                    df = _select_essential_columns(df)
+                try:
+                    file = pl.scan_csv(
+                        path,
+                        separator=sep,
+                        has_header=False,
+                        comment_prefix="#",
+                        new_columns=MODKIT_COLUMNS
+                    ).select(ESSENTIAL_COLUMNS)
 
-                    bed = BedFile(name=path.stem, condition=condition, dataframe=df)
-                    bed.validate()
+                    bedfile = BedFile(name=path.stem, condition=condition, dataframe=file)
+                    bed_objects[path.name] = bedfile
 
-                    bed_objects[path.name] = bed 
                     print(f"Successfully loaded: {path}")
 
                 except Exception as e: 
                     print(f"Error reading {path} : {e}")
      
         self.samples = bed_objects
+        return self
         
     def apply_filter_config(self, config: Optional[FilterConfig] = None) -> None:
         """
-        Applies Filterconfig to BedFiles.
+        Applies Filterconfig to lazily loaded BedFile dataframes.
+        Default values of FilterConfig are: 
+            - min_coverage = 20,
+            - min_modification_frequency = 10.0
  
         :param config:
-            Filterconfig containing min_coverage and min_modification_frequency.
-            Default is min_coverage = 20, min_modification_frequency = 10.0.
+            FilterConfig containing min_coverage and min_modification_frequency.
         :side effect:
-            Updates the DataFrames of BedFile objects in 'self.samples' to the filtered polars DataFrame
+            Assigns filtered dataframe to BedFile.dataframe
         """
 
         if not self.samples:
@@ -87,26 +95,28 @@ class ModPipeline:
             self.config = config
 
         for _, bedfile in self.samples.items():
+            bedfile.dataframe = bedfile.dataframe.collect()
             bedfile.validate()
 
-            df = bedfile.dataframe
-            count = len(df)
+            total_count = len(bedfile.dataframe)
 
-            df_filtered = df.filter(
+            bedfile.dataframe = bedfile.dataframe.filter(
                 (pl.col("Score") >= self.config.min_coverage) &
-                (pl.col("Percent_Modified") >= self.config.min_modification_frequency) 
+                (pl.col("Percent_Modified") >= self.config.min_modification_frequency)   
             )
+            bedfile.validate()
 
-            count_filtered = len(df_filtered)
-            count_removed = count - count_filtered
-            removal_percentage = (count_removed / count * 100) if count > 0 else 0
+            count_filtered = len(bedfile.dataframe)
+            count_removed = total_count - count_filtered
+            removal_percentage = (count_removed / total_count * 100) if total_count > 0 else 0
 
-            bedfile.dataframe = df_filtered
-            print(f"Successfully filtered: {bedfile.name}: {count} -> {count_filtered} positions ({removal_percentage:.1f}% removed)")
+            print(f"Successfully filtered: {bedfile.name}: {total_count} -> {count_filtered} positions ({removal_percentage:.1f}% removed)")
+        
+        return self
 
     def load_reference(self, gencode_path: Path, sep: str = "\t") -> None:
         """
-        Loads GENCODE reference lazily and renames columns according to GENCODE convetions.
+        Lazily loads GENCODE reference and renames columns according to GENCODE conventions.
 
         :param gencode_path:
             Path to the reference .gtf or .gff file.
@@ -114,9 +124,6 @@ class ModPipeline:
             Separator used when reading the .gtf/.gff file. Default is tab.
         :side effect:
             Populates 'self.reference' with a polars LazyFrame of the gencode_path.
-
-        TODO: Implement lazy loading of reference
-        ! Implement trancriptome loading and chr:start-end loading
         """
     
         if not gencode_path:
@@ -138,7 +145,6 @@ class ModPipeline:
         ]
 
         try: 
-            # Lazy loading
             self.reference = pl.scan_csv(
                 path,
                 separator=sep,
@@ -147,7 +153,7 @@ class ModPipeline:
                 new_columns=GENCODE_COLUMNS
             )
 
-            print(f"Succesfully lazy loaded: {path}")
+            print(f"Succesfully loaded: {path}")
             return self
         
         except Exception as e:
@@ -252,7 +258,6 @@ class ModPipeline:
         if not self.samples:
             raise ValueError("No .bed files are loaded")
         
-        # Execute all lazy operations
         self.reference = self.reference.collect()
 
         if self.reference.is_empty():
