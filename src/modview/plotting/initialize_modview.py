@@ -9,9 +9,6 @@ def initialize_modview(modview: ModView) -> go.Figure:
     n_files = len(modview.bedfiles)
     total_rows = n_files + 1
 
-    titles = [f"<b>{bf.name}</b>" for bf in modview.bedfiles]
-    titles.append(f"<b>{modview.gene_name}</b>")
-
     row_heights = [0.70 for _ in modview.bedfiles]  
     row_heights.append(0.08)  
     
@@ -20,7 +17,6 @@ def initialize_modview(modview: ModView) -> go.Figure:
         cols=1,
         shared_xaxes=True,
         row_heights=row_heights,
-        #subplot_titles=titles,
         vertical_spacing=0.03
     )
 
@@ -49,7 +45,7 @@ def initialize_modview(modview: ModView) -> go.Figure:
     
     fig.update_xaxes(
         range=[0, gene_length],
-        title_text="<b>Genomic Position (bp)</b>",
+        title_text=f"<b>{modview.gene_name}<b>",
         title_font=dict(size=13),
         showgrid=True,
         gridwidth=1,
@@ -65,6 +61,27 @@ def initialize_modview(modview: ModView) -> go.Figure:
         row=total_rows, col=1
     )
 
+    modification_colors = {
+        "a": ["m6A", "#003f5c"],
+        "69426": ["Am", "#58508d"],
+        "17596": ["Ino", "#8a508f"],
+        "17802": ["pseU", "#bc5090"],
+        "19227": ["Um", "#de5a79"],
+        "19229": ["Gm", "#ff6361"],
+        "19228": ["Cm", "#ff8531"],
+        "m": ["m5C", "#ffa600"]
+    }
+
+    for mod_name, mod_color in modification_colors.values():
+        fig.add_trace(go.Scatter(
+            x=[None],
+            y=[None],
+            mode='markers',
+            marker=dict(size=10, color=mod_color),
+            name=mod_name,
+            showlegend=True
+        ))
+
     fig.update_layout(
         title=dict(
             text=f"<b>Genome Modification View</b><br>" + 
@@ -74,11 +91,38 @@ def initialize_modview(modview: ModView) -> go.Figure:
         height=350 + 180 * n_files,
         hovermode='x unified',
         template='plotly_white',
-        showlegend=False,
+        showlegend=True,
         plot_bgcolor='rgba(250,250,250,0.5)',
         paper_bgcolor='white',
         font=dict(family="Arial, sans-serif", size=11, color="#34495E"),
-        margin=dict(l=80, r=40, t=100, b=60)
+        margin=dict(l=80, r=150, t=100, b=60),
+        legend=dict(
+            x=1.02,
+            y=1,
+            xanchor='left',
+            yanchor='top',
+            bgcolor='rgba(255, 255, 255, 0.95)',
+            bordercolor='#34495E',
+            borderwidth=1.5,
+            itemclick=False,
+            itemdoubleclick=False,
+            font=dict(
+                family="Arial, sans-serif",
+                size=12,
+                color="#2C3E50"
+            ),
+            title=dict(
+                text="<b>Modifications</b>",
+                font=dict(size=13, color="#2C3E50"),
+                side='top'
+            ),
+            itemsizing='constant',
+            itemwidth=40,
+            orientation='v',
+            valign='middle',
+            # Add some visual breathing room
+            tracegroupgap=8
+        )
     )
 
     for annotation in fig['layout']['annotations']:

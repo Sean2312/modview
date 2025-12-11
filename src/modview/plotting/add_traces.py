@@ -38,7 +38,8 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
                 opacity=0.85
             ),
             name=f"{bedfile.name} coverage",
-            width=3,
+            width=1,
+            showlegend=False,
             hovertemplate='<b>Position:</b> %{x}<br>' +
                          '<b>Coverage:</b> %{y}<br>' +
                          '<extra></extra>'
@@ -54,7 +55,8 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
                 opacity=0.85
             ),
             name=f"{bedfile.name} modification frequency",
-            width=3,
+            width=1,
+            showlegend=False,
             hovertemplate='<b>Position:</b> %{x}<br>' +
                          '<b>Mod Freq:</b> %{customdata[1]}%<br>' +
                          '<b>Type:<b> %{customdata[0]}<br>' +
