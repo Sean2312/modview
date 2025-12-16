@@ -57,8 +57,7 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             name=f"{bedfile.name} modification frequency",
             width=1,
             showlegend=False,
-            hovertemplate='<b>Position:</b> %{x}<br>' +
-                         '<b>Mod Freq:</b> %{customdata[1]}%<br>' +
+            hovertemplate='<b>Modification Frequency:</b> %{customdata[1]}%<br>' +
                          '<b>Type:<b> %{customdata[0]}<br>' +
                          '<extra></extra>',
             customdata=list(zip(
@@ -69,7 +68,7 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
 
         fig.update_yaxes(
             title_text=f"<b>{bedfile.name}<b>",
-            title_font=dict(size=11),
+            title_font=dict(size=15),
             showgrid=True,
             gridwidth=1,
             gridcolor='rgba(128,128,128,0.15)',
