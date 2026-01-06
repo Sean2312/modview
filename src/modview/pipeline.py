@@ -1,9 +1,10 @@
 from typing import Optional
-from modview.data_structures import BedFile, FilterConfig, ModView
-from modview.helper import _select_essential_columns, _initialize_modview
 from pathlib import Path
 import polars as pl
-import pyranges as pr 
+
+from modview.data_structures import BedFile, FilterConfig, ModView
+from modview.config import ModkitConfig, GencodeConfig
+from modview.helper import _select_essential_columns, _initialize_modview
 
 
 class ModPipeline:
@@ -19,62 +20,91 @@ class ModPipeline:
             self,
             files_by_condition: dict[str, list[str | Path]],
             sep: str = "\t",
-        ) -> None:
+        ) -> "ModPipeline":
         """
-        Lazily Loads multiple .bed files grouped by condition, 
-        only keeping necessary columns.
-                
-        :param files_by_condition: 
-            Dictionaty mapping the condition name to a list of file paths.
-        :param sep: 
-            Separator used when reading the .bed file. Default is tab.
-        :side effect:
-            Populates 'self.samples' with lazily loaded .bed files.
+        Load .bed files grouped by experimental conditions (lazy evaluation)
+
+        Args: 
+            files_by_condition: Dict mapping condition names to lists of file paths
+            sep: Column seperator in .bed files (default: tab)
+        
+        Returns:
+            self: For method chaining
+
+        Raises:
+            ValueError: If no files provided or all files fail to load
+            TypeError: If paths not provided as list/tuple
         """        
 
         if not files_by_condition:
-            raise ValueError("No files provided")
+            raise ValueError("No files provided. Expected non-empty dictionary.")
         
-        MODKIT_COLUMNS = [
-            "Chromosome", "Start", "End", "Modified_Base_Code", "Score",
-            "Strand", "Start_dup", "End_dup", "Color", "Coverage",
-            "Percent_Modified", "Nmod", "Ncanonical", "Nother",
-            "Ndelete", "Nfail", "Ndiff", "Nnocall"
-        ]
-
-        ESSENTIAL_COLUMNS = [
-            "Chromosome", "Start", "End",
-            "Modified_Base_Code", "Score", "Percent_Modified"
-        ]
-        
-        bed_objects = {}
+        bedfile_objects = {}
+        failed_files = []
 
         for condition, paths in files_by_condition.items():
-            for path in paths:
-                path = Path(path)
+            if not isinstance(paths, (list, tuple)):
+                raise TypeError(
+                    f"Expected list of paths for condition '{condition}', "
+                    f"got {type(paths).__name__}"
+                )
 
-                if not path.is_file() or path.suffix != ".bed" :
-                    raise ValueError(f"{path} is not a valid file")
+            for path in paths: 
+                result = self._load_single_bed_file(path, condition, sep)
 
-                try:
-                    file = pl.scan_csv(
-                        path,
-                        separator=sep,
-                        has_header=False,
-                        comment_prefix="#",
-                        new_columns=MODKIT_COLUMNS
-                    ).select(ESSENTIAL_COLUMNS)
+                if result["success"]:
+                    bedfile_objects[result["name"]] = result["bedfile"]
+                else: 
+                    failed_files.append((path, result["error"]))
+        
+        self._handle_load_results(bedfile_objects, failed_files, files_by_condition)
+        self.samples = bedfile_objects
 
-                    bedfile = BedFile(name=path.stem, condition=condition, dataframe=file)
-                    bed_objects[path.name] = bedfile
-
-                    print(f"Successfully loaded: {path}")
-
-                except Exception as e: 
-                    print(f"Error reading {path} : {e}")
-     
-        self.samples = bed_objects
         return self
+    
+    def _load_single_bed_file(
+            self,
+            path: Path | str,
+            condition: str,
+            sep: str
+    ) -> dict:
+        """Load a single .bed file with error handling."""
+        path = Path(path)
+
+        if not path.exists():
+            return {"success": False, "error": "File does not exist"}
+        if not path.is_file():
+            return {"success": False, "error": "Path is not a file"}
+        if path.suffix.lower() != ".bed":
+            return {"success": False, "error": f"Invalid extension: {path.suffix}"}
+        
+        try:
+            df = pl.scan_csv(
+                path,
+                separator=sep,
+                has_header=False,
+                comment_prefix="#",
+                new_columns=ModkitConfig.MODKIT_COLS
+            ).select(ModkitConfig.ESSENTIAL_COLS)
+
+            bedfile = BedFile(
+                name=path.stem,
+                condition=condition,
+                dataframe=df
+            )
+
+            print(f"Loaded: {path.name} (condition: {condition})")
+
+            return {
+                "success": True,
+                "name": path.name,
+                "bedfile": bedfile
+            }
+        
+        except pl.exceptions.PolarsError as e:
+            return {"success": False, "error": f"Polars error: {str(e)}"}
+        except Exception as e:
+            return {"success": False, "error": f"Unexpected error {str(e)}"}
         
     def apply_filter_config(self, config: Optional[FilterConfig] = None) -> None:
         """
@@ -267,23 +297,20 @@ class ModPipeline:
         modview = ModView(chromosome, name, start, end, exons)
 
         try:
-            # Convert GENCODE 1-based start to 0-based for PyRanges
-            reference_zero_based = self.reference.with_columns(
-                (pl.col("Start") - 1).alias("Start")
-            )
-
-            reference_pr = pr.PyRanges(reference_zero_based.to_pandas())
-
             annotated_bedfiles = []
 
             for name, bedfile in self.samples.items():
 
-                df_pr = pr.PyRanges(bedfile.dataframe.to_pandas())
-                annotated = df_pr.join(reference_pr, suffix="_gene", strandedness=None)
-
-                annotated_pl = pl.from_pandas(annotated.df)
-
-                unique_pos = annotated_pl.unique(subset=["Chromosome", "Start", "End"])
+                annotated = bedfile.dataframe.join_where(
+                    self.reference,
+                    [
+                        pl.col("Chromosome") == pl.col("Chromosome_right"),
+                        pl.col("Start") >= pl.col("Start_right"),
+                        pl.col("End") <= pl.col("End_right")
+                    ]
+                )
+                     
+                unique_pos = annotated.unique(subset=["Chromosome", "Start", "End"])
                 if unique_pos.is_empty():
                     raise ValueError(f"Empty annotation for sample {name}")
 
@@ -301,3 +328,26 @@ class ModPipeline:
         except Exception as e:
             print(f"Error annotating sample: {e}")
 
+
+    def _handle_load_results(
+            self,
+            bedfile_objects: dict,
+            failed_files: list,
+            files_by_condition: dict
+    ) -> None:
+        """Handle loading reults and print summary."""
+        if failed_files:
+            error_summary = "\n".join(
+                f" x {path.name}: {error}" for path, error in failed_files
+            )
+            print(f"\nWARNING: {len(failed_files)} file(s) failed:\n{error_summary}")
+
+            if not bedfile_objects:
+                raise ValueError(f"All files failed to load. See errors above.")
+        
+        total_files = sum(len(paths) for paths in files_by_condition.values())
+        print(
+            f"Summary: {len(bedfile_objects)}/{total_files} files loaded "
+            f"across {len(files_by_condition)} conditions"
+            f"\n{'-'*50}"
+        )
