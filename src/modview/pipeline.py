@@ -147,41 +147,42 @@ class ModPipeline:
         except Exception as e:
             raise ValueError(f"Error loading reference {path}: {e}")    
         
-    def apply_filter_config(self, config: Optional[FilterConfig] = None) -> None:
+    def filter_bed_files(
+            self,
+            config: Optional[FilterConfig] = None
+    ) -> "ModPipeline":
         """
-        Applies Filterconfig to lazily loaded BedFile dataframes.
-        Default values of FilterConfig are: 
-            - min_coverage = 20,
-            - min_modification_frequency = 10.0
- 
-        :param config:
-            FilterConfig containing min_coverage and min_modification_frequency.
-        :side effect:
-            Assigns filtered dataframe to BedFile.dataframe
-        """
+        Apply coverage and modification frequency filters (lazy evaluation).
+        
+        Filters applied to: 
+            - Score (coverage): >= min_coverage 
+            - Percent_Modified: >= min_modification_frequency 
 
+        Args: 
+            config: FilterConfig with thresholds (default: coverage= 20, mod_freq=10.0)
+        
+        Returns: 
+            Self for method chaining
+
+        Raises:
+            ValueError: If no sample loaded
+        """
         if not self.samples:
-            raise ValueError("No samples are loaded into the pipeline")
+            raise ValueError("No samples loaded. Call load_bed_files() first.")
+        
         if config:
             self.config = config
-
-        for _, bedfile in self.samples.items():
-            bedfile.dataframe = bedfile.dataframe.collect()
-            bedfile.validate()
-
-            total_count = len(bedfile.dataframe)
-
+        
+        for bedfile in self.samples.values():
             bedfile.dataframe = bedfile.dataframe.filter(
                 (pl.col("Score") >= self.config.min_coverage) &
-                (pl.col("Percent_Modified") >= self.config.min_modification_frequency)   
+                (pl.col("Percent_Modified") >= self.config.min_modification_frequency)
             )
-            bedfile.validate()
-
-            count_filtered = len(bedfile.dataframe)
-            count_removed = total_count - count_filtered
-            removal_percentage = (count_removed / total_count * 100) if total_count > 0 else 0
-
-            print(f"Successfully filtered: {bedfile.name}: {total_count} -> {count_filtered} positions ({removal_percentage:.1f}% removed)")
+        
+        print(
+            f"Applied filters to .bed files: coverage>={self.config.min_coverage}, "
+            f"mod_freq>={self.config.min_modification_frequency}\n"
+            + "-" * 50)
         
         return self
         
