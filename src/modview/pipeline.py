@@ -4,7 +4,7 @@ import polars as pl
 
 from modview.data_structures import BedFile, FilterConfig, ModView
 from modview.config import ModkitConfig, GencodeConfig
-from modview.helper import _select_essential_columns, _initialize_modview
+from modview.helper import _merge_overlapping_intervals
 
 
 class ModPipeline:
@@ -287,57 +287,74 @@ class ModPipeline:
 
         return self
         
-    def annotate(self, modview: ModView) -> ModView: 
+    def annotate(self) -> ModView:
         """
-        Annotates RNA modification samples to the filtered reference.
+        Annotate .bed files with reference and create ModView object.
 
-        :side-effect:
-            Populates bedfile.dataframe with annotated positions.
-            Stores all annotated BedFile objects in modview.bedfiles.
+        Returns:
+            ValueError: If reference empty or annotation fails
         """
+        reference_collected = self.reference.collect()
 
-        if not self.samples:
-            raise ValueError("No .bed files are loaded")
+        if reference_collected.is_empty():
+            raise ValueError(f"Reference is empty after filtering")
         
-        self.reference = self.reference.collect()
+        # Initialize ModView metadata
+        chromosome, name, start, end, exons = self._extract_modview_metadata(reference_collected)
 
-        if self.reference.is_empty():
-            raise ValueError("Reference is empty")
-        
-        chromosome, name, start, end, exons = _initialize_modview(self.reference, self.filter_mode)
+        annotated_bedfiles = self._annotate_all_samples(reference_collected)
+
+        # Create and popualte ModView
         modview = ModView(chromosome, name, start, end, exons)
+        modview.bedfiles = annotated_bedfiles
 
-        try:
-            annotated_bedfiles = []
+        print(f"Created ModView with {len(annotated_bedfiles)} annotated samples")
 
-            for name, bedfile in self.samples.items():
+        return modview
+    
+    def _annotate_all_samples(
+            self,
+            reference_collected: pl.DataFrame
+    ) -> list[BedFile]:
+        """Annotate all .bed files with collected reference."""
+        annotated_bedfiles = []
+        reference_lazy = reference_collected.lazy()
 
-                annotated = bedfile.dataframe.join_where(
-                    self.reference,
-                    [
-                        pl.col("Chromosome") == pl.col("Chromosome_right"),
-                        pl.col("Start") >= pl.col("Start_right"),
-                        pl.col("End") <= pl.col("End_right")
-                    ]
+        for name, bedfile in self.samples.items():
+            try:
+                annotated = (
+                    bedfile.dataframe
+                    .join_where(
+                        reference_lazy,
+                        [
+                            pl.col("Chromosome") == pl.col("Chromosome_right"),
+                            pl.col("Start") >= pl.col("Start_right"),
+                            pl.col("End") <= pl.col("End_right")
+                        ]
+                    )
+                    .unique(subset=["Chromosome", "Start", "End"])
+                    .collect()
                 )
-                     
-                unique_pos = annotated.unique(subset=["Chromosome", "Start", "End"])
-                if unique_pos.is_empty():
-                    raise ValueError(f"Empty annotation for sample {name}")
 
-                # ! Don't mutate the original bedfile 
-                bedfile.dataframe = unique_pos 
+                if annotated.is_empty():
+                    print(f"WARNING: No annotations found for sample '{name}'")
+                    continue
+
+                bedfile.dataframe = annotated
                 annotated_bedfiles.append(bedfile)
 
-                print(f"Successfully annotated sample '{name}'")
+                print(f"Annotated sample: {name} ({len(annotated)} positions)")
+            
+            except Exception as e:
+                print(f"Error annotating {name}: {e}")
+                continue
 
-            modview.bedfiles = annotated_bedfiles 
-            print(f"Successfully loaded {len(annotated_bedfiles)} annotated samples into ModView")
+        print('-' * 50)
 
-            return modview
-
-        except Exception as e:
-            print(f"Error annotating sample: {e}")
+        if not annotated_bedfiles:
+            raise ValueError("No samples successfully annotated")
+        
+        return annotated_bedfiles
 
     def _filter_bed_by_reference_chromosome(self) -> None:
         """
@@ -357,6 +374,65 @@ class ModPipeline:
             bedfile.dataframe = bedfile.dataframe.filter(
                 pl.col("Chromosome") == chromosome
             )
+        
+    def _extract_modview_metadata(
+            self,
+            reference_df: pl.DataFrame
+    ) -> tuple[str, str, int, int, list[tuple[int, int]]]:
+        """Extract chromosome, name, boundaries, and exons from reference"""
+        
+        # Position-based filtering mode
+        if self.filter_mode and self.filter_mode.startswith("chr"):
+            parts = self.filter_mode.split(":")
+            chromosome = parts[0]
+            start = int(parts[1])
+            end = int(parts[2])
+            name = f"{chromosome}:{start}-{end}"
+
+        # Gene/transcript-based filtering mode
+        else:
+            feature_row = reference_df.filter(
+                pl.col("Feature_Type") == self.filter_mode
+            )
+
+            if feature_row.is_empty():
+                raise ValueError(f"No {self.filter_mode}-level annotation found")
+            
+            # Extract name from metadata
+            if self.filter_mode == "gene":
+                pattern = r'gene_name "([^"]+)"'
+            else: # Transcript
+                pattern = r'trancript_id "([^"]+)"'
+            
+            name = (
+                feature_row["Additional_Key_Value_Pairs"]
+                .str.extract(pattern)
+                .item()
+            )
+
+            chromosome = feature_row["Chromosome"].item()
+            start = int(feature_row["Start"].min())
+            end = int(feature_row["End"].max())
+
+        exons = self._extract_exons(reference_df)
+
+        return chromosome, name, start, end, exons
+    
+    def _extract_exons(self, reference_df: pl.DataFrame) -> list[tuple[int, int]]:
+        """Extract and merge overlapping exon intervals."""
+        exon_rows = reference_df.filter(pl.col("Feature_Type") == "exon")
+
+        if exon_rows.is_empty():
+            raise ValueError("No exons found in reference")
+        
+        exon_ranges = [
+            (int(row[0]), int(row[1]))
+            for row in exon_rows.select(["Start", "End"]).unique().iter_rows()
+        ]
+
+        exon_ranges.sort()
+
+        return _merge_overlapping_intervals(exon_ranges)
 
     def _validate_reference_loaded(self) -> None:
         """Validate that reference is loaded before filtering"""
