@@ -105,6 +105,47 @@ class ModPipeline:
             return {"success": False, "error": f"Polars error: {str(e)}"}
         except Exception as e:
             return {"success": False, "error": f"Unexpected error {str(e)}"}
+
+    def load_reference(
+            self,
+            gencode_path: Path | str,
+            sep: str = "\t"
+    ) -> "ModPipeline":
+        """
+        Load genomic reference annotation file (GTF/GFF format, lazy evaluation).
+
+        Args:
+            gencode_path: Path to GTF/GFF reference file
+            sep: Colum separator (default: tab)
+
+        Returns:
+            ValueError: Self for method chaining
+        
+        Raises:
+            ValueError: If file invalid or loading fails
+        """
+        path = Path(gencode_path)
+
+        if not path.is_file():
+            raise ValueError(f"Reference file not found: {path}")
+        if path.suffix.lower() not in [".gtf", ".gff"]:
+            raise ValueError(f"Invalid reference format: {path.suffix}")
+        
+        try:
+            self.reference = pl.scan_csv(
+                path,
+                separator=sep,
+                has_header=False,
+                comment_prefix="#",
+                new_columns=GencodeConfig.GENCODE_COLS
+            ).select(GencodeConfig.ESSENTIAL_COLS)
+
+            print(f"Loaded reference: {path.name}\n"
+                  + "-"*50)
+            return self
+
+        except Exception as e:
+            raise ValueError(f"Error loading reference {path}: {e}")    
         
     def apply_filter_config(self, config: Optional[FilterConfig] = None) -> None:
         """
@@ -143,51 +184,6 @@ class ModPipeline:
             print(f"Successfully filtered: {bedfile.name}: {total_count} -> {count_filtered} positions ({removal_percentage:.1f}% removed)")
         
         return self
-
-    def load_reference(self, gencode_path: Path, sep: str = "\t") -> None:
-        """
-        Lazily loads GENCODE reference and renames columns according to GENCODE conventions.
-
-        :param gencode_path:
-            Path to the reference .gtf or .gff file.
-        :param sep:
-            Separator used when reading the .gtf/.gff file. Default is tab.
-        :side effect:
-            Populates 'self.reference' with a polars LazyFrame of the gencode_path.
-        """
-    
-        if not gencode_path:
-            raise ValueError("No reference file provided")
-        path = Path(gencode_path)
-
-        if not path.is_file():
-            raise ValueError(f"{path} is not a file")
-        if path.suffix not in [".gtf", ".gff"]:
-            raise ValueError(f"{path}: {path.suffix} is not a valid file format")
-        # Size in bytes
-        if path.stat().st_size == 0:
-            raise ValueError(f"{path} is empty")
-
-        GENCODE_COLUMNS = [
-            "Chromosome", "Annotation_Source", "Feature_Type",
-            "Start", "End", "Score(not used)", "Strand",
-            "Genomic_Phase", "Additional_Key_Value_Pairs"
-        ]
-
-        try: 
-            self.reference = pl.scan_csv(
-                path,
-                separator=sep,
-                has_header=False,
-                comment_prefix="#",
-                new_columns=GENCODE_COLUMNS
-            )
-
-            print(f"Succesfully loaded: {path}")
-            return self
-        
-        except Exception as e:
-            raise ValueError(f"Error loading: {path}: {e}")
         
     def filter_reference(self, gene_name: Optional[str] = None, transcript_id: Optional[str] = None) -> None:
         """
