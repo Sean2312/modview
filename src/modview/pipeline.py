@@ -186,90 +186,103 @@ class ModPipeline:
         
         return self
         
-    def filter_reference(self, gene_name: Optional[str] = None, transcript_id: Optional[str] = None) -> None:
+    def filter_reference_by_gene(self, gene_name: str) -> "ModPipeline": 
         """
-        Lazily filters the reference for a specific gene_name or transcript_id. 
-
-        :param gene_name:
-            Name of the gene to filter the reference by.
-        :param transcript_id:
-            ID of the transcript to filter the refenrence by.
-        :side effect: 
-            Populates 'self.reference' with the lazily filtered reference.
-        """
-
-        # XOR: exactly one must be provided
-        if (gene_name is None) == (transcript_id is None):
-            raise ValueError("Provide exactly one of 'gene_name' or 'transcript_id'")
+        Filter reference to specific gene (lazy evaluation).
         
-        if gene_name is not None:
-            self.filter_mode = "gene"
-            if not isinstance(gene_name, str) or not gene_name.strip():
-                raise ValueError("gene_name must be non-empty string")
-            condition = pl.col("Additional_Key_Value_Pairs").str.contains(f'gene_name "{gene_name}"')
+        Args:
+            gene_name: Gene name (e.g. 'BRCA1')
+        
+        Returns:
+            Self for method chaining
+        
+        Raises: 
+            ValueError: If gene_name empty or reference not loaded
+        """
+        self._validate_reference_loaded()
+        if not gene_name:
+            raise ValueError("Gene name cannot be empty")
+        
+        self.filter_mode = "gene"
+        pattern = f'gene_name "{gene_name}"'
 
-        if transcript_id is not None:
-            self.filter_mode = "transcript"
-            if not isinstance(transcript_id, str) or not transcript_id.strip():
-                raise ValueError("transcript_id must be non-empty string")
-            condition = pl.col("Additional_Key_Value_Pairs").str.contains(f'transcript_id "{transcript_id}"')
-
-        NECESSARY_COLS = [
-            "Chromosome", "Feature_Type", "Start",
-            "End", "Strand", "Additional_Key_Value_Pairs"
-        ]
-
-        self.reference = (
-            self.reference
-                .select(NECESSARY_COLS)
-                .filter(condition)
+        self.reference = self.reference.filter(
+            pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
         )
 
-        if gene_name is not None: 
-            print(f"Successfully applied filter: gene_name : {gene_name} ")
-        else:
-            print(f"Successfully applied filter: transcript_id : {transcript_id} ")
+        self._filter_bed_by_reference_chromosome()
+        print(f"Filtered reference by gene: {gene_name}\n"
+              + "-" * 50)
 
         return self
-    
-    def filter_reference_chrom_pos(self, chromosome: str, start: int, end: int):
-        """
-        Docstring für filter_reference_chrom_pos
-        
-        :param self: Beschreibung
-        :param chromosome: Beschreibung
-        :type chromosome: str
-        :param start: Beschreibung
-        :type start: int
-        :param end: Beschreibung
-        :type end: int
-        """
 
-        if chromosome == "":
-            raise ValueError(f"Chromosome need to be a non-empty string")
-        if not chromosome.startswith("chr"):
-            chromosome = "chr" + chromosome
+    def filter_reference_by_transcript(self, transcript_id: str) -> "ModPipeline":
+        """
+        Filters reference to specific transcript (lazy evaluation).
 
-        if not (start <= end): 
-            raise ValueError(f"Starting position needs to be smaller than the end position") 
+        Args:
+            trnascript_id: Transcript ID (e.g. "ENST00000357654")
         
-        self.filter_mode = f"{chromosome}:{start}:{end}"
+        Returns: 
+            Self for method chaining
         
-        NECESSARY_COLS = [
-            "Chromosome", "Feature_Type", "Start",
-            "End", "Strand", "Additional_Key_Value_Pairs"
-        ]
+        Raises:
+            ValueError: If transcript_id empty or reference not loaded 
+        """
+        self._validate_reference_loaded()
+        if not transcript_id:
+            raise ValueError("Transcript ID cannot be empty")
         
-        self.reference = (
-            self.reference
-                .select(NECESSARY_COLS)
-                .filter(
-                    (pl.col("Chromosome") == f"{chromosome}") 
-                    & ((pl.col("Start") >= start) & (pl.col("End") <= end))
-                )
+        self.filter_mode = "transcript"
+        pattern = f'transcript_id "{transcript_id}"'
+
+        self.reference = self.reference.filter(
+            pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
         )
 
-        print(f"Successfully applied filter for chromsome_position: chr{chromosome}:{start}-{end}")
+        self._filter_bed_by_reference_chromosome()
+        print(f"Filtered reference by transcript: {transcript_id}")
+
+        return self
+
+    def filter_reference_by_pos(
+            self,
+            chromosome: str,
+            start: int,
+            end: int
+    ) -> "ModPipeline":
+        """
+        Filter reference to genomic position range (lazy evaluation).
+
+        Args:
+            chromosome: Chromosome name (with or without 'chr' prefix)
+            start: Start position (0-based)
+            end: End position (0-based, exclusive)
+        
+        Returns: 
+            Self for method chaining
+        
+        Raises: 
+            ValueError: If start > end or reference not loaded
+        """
+        self._validate_reference_loaded()
+        if start > end:
+            raise ValueError(f"Start ({start}) must be <= end ({end})")
+        
+        if not chromosome.startswith("chr"):
+            chromosome = "chr" + chromosome
+        
+        self.filter_mode = f"{chromosome}:{start}:{end}"
+        self._reference_chromosome = chromosome 
+
+        self.reference = self.reference.filter(
+            (pl.col("Chromosome") == chromosome)
+            & (pl.col("Start") >= start)
+            & (pl.col("End") <= end)   
+        )
+
+        self._filter_bed_by_reference_chromosome() #? Range could be spanning multiple chromosomes
+        print(f"Filtered reference by position: {chromosome}:{start}-{end}")
 
         return self
         
