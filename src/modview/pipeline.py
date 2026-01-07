@@ -15,6 +15,7 @@ class ModPipeline:
         self.reference: Optional[pl.DataFrame] = None
         self.config: FilterConfig = FilterConfig() 
         self.filter_mode: Optional[str] = None
+        self._reference_chromosome: Optional[str] = None
 
     def load_bed_files(
             self,
@@ -338,6 +339,29 @@ class ModPipeline:
         except Exception as e:
             print(f"Error annotating sample: {e}")
 
+    def _filter_bed_by_reference_chromosome(self) -> None:
+        """
+        Filter .bed files by chromosome from reference (lazy evaluation).
+        """
+        if self._reference_chromosome is None:
+            self._reference_chromosome = (
+                self.reference
+                .select(pl.col("Chromosome").first())
+                .collect()
+                .item()
+            )
+        
+        chromosome = self._reference_chromosome
+
+        for bedfile in self.samples.values():
+            bedfile.dataframe = bedfile.dataframe.filter(
+                pl.col("Chromosome") == chromosome
+            )
+
+    def _validate_reference_loaded(self) -> None:
+        """Validate that reference is loaded before filtering"""
+        if self.reference is None:
+            raise ValueError("No reference loaded. Call load_reference_() first.")
 
     def _handle_load_results(
             self,
