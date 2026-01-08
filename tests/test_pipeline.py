@@ -16,17 +16,18 @@ pipeline.load_bed_files({
     "UHRR" : [uhrr_1, uhrr_2, uhrr_3]
 })
 
-for name, bedfile in pipeline.samples.items():
-    print(name, bedfile.name, bedfile.condition, bedfile.dataframe.head(5))
+#for name, bedfile in pipeline.samples.items():
+#    print(name, bedfile.name, bedfile.condition, bedfile.dataframe.head(5))
 
 
-pipeline.apply_filter_config()
+pipeline.filter_bed_files()
 pipeline.load_reference("/Users/lennartbraun/Master/modview/tests/data/gencode.v49.annotation.gtf")
-#modview = pipeline.filter_reference(gene_name="METTL3")
-modview = pipeline.filter_reference(transcript_id="ENST00000298717.9")
-modview= pipeline.annotate(modview)
+#modview = pipeline.filter_reference(transcript_id="ENST00000380152.8")
+#modview = pipeline.filter_reference_chrom_pos("14", 21498138, 21511340)
+modview = pipeline.filter_reference_by_gene(gene_name="METTL3")
+modview= pipeline.annotate()
 
-print(modview.bedfiles)
+#print(modview.bedfiles)
 fig1= initialize_modview(modview)
 fig1 = add_traces(fig1, modview)
 fig1.show()
