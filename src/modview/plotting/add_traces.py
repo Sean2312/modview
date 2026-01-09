@@ -2,6 +2,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from modview.data_structures import ModView
 
+ 
 def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
     """
     Add coverage and modification frequency traces.
@@ -29,42 +30,43 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
 
         row = i + 1
 
-        fig.add_trace(go.Bar(
+        fig.add_trace(go.Scatter(
             x=pos,
-            y=coverage,
+            y=modfreq,
+            mode='markers',
             marker=dict(
-                color="gray",
-                line=dict(width=0),
-                opacity=0.85
-            ),
-            name=f"{bedfile.name} coverage",
-            width=1,
-            showlegend=False,
-            hovertemplate='<b>Position:</b> %{x}<br>' +
-                         '<b>Coverage:</b> %{y}<br>' +
-                         '<extra></extra>'
-        ), row=row, col=1)
-
-        # Overlay bar
-        fig.add_trace(go.Bar(
-            x=pos,
-            y=modfreq_proportional,
-            marker=dict(
+                size=7,
                 color=modfreq_bar_colors,
-                line=dict(width=0),
-                opacity=0.85
             ),
             name=f"{bedfile.name} modification frequency",
-            width=1,
             showlegend=False,
-            hovertemplate='<b>Modification Frequency:</b> %{customdata[1]}%<br>' +
-                         '<b>Type:<b> %{customdata[0]}<br>' +
-                         '<extra></extra>',
+            hovertemplate=
+                '<b>Type:</b> %{customdata[0]}<br>'
+                '<b>Modification Frequency:</b> %{customdata[1]:.2f}%<br>'
+                '<b>Coverage:</b> %{customdata[2]}'
+                '<extra></extra>',
             customdata=list(zip(
                 [modification_colors.get(m)[0] for m in modification],  
-                modfreq                                                 
+                modfreq,
+                coverage                                                 
             ))
         ), row=row, col=1)
+
+        # Create lines connecting scatter to baseline
+        for j in range(len(pos)):
+            fig.add_shape(
+                type="line",
+                x0=pos[j],
+                x1=pos[j],
+                y0=0,
+                y1=modfreq[j],
+                xref=f"x{row}",
+                yref=f"y{row}",
+                line=dict(
+                    color=modfreq_bar_colors[j],
+                    width=1.5
+                )
+            )
 
         fig.update_yaxes(
             title_text=f"<b>{bedfile.name}<b>",
@@ -75,6 +77,7 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             zeroline=True,
             zerolinewidth=1,
             zerolinecolor='rgba(128,128,128,0.3)',
+            range=[0, 100],
             row=row, col=1
         )
         

@@ -84,7 +84,7 @@ def initialize_modview(modview: ModView) -> go.Figure:
 
     fig.update_layout(
         title=dict(
-            text=f"<b>Modification View</b><br>" + 
+            text=f"<b>Modification Landscape</b><br>" + 
                  f"<sub>{modview.chromosome}:{(modview.gene_start):,}-{modview.gene_end:,}</sub>",
             font=dict(size=25, color="#2C3E50"),
         ),
