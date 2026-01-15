@@ -26,10 +26,11 @@ classifiers = [
 ]
 dependencies = [
 	"pandas",
-	"pyranges",
 	"pyarrow",
 	"polars",
 	"plotly",
+	"pysam",
+	"biopython",
 ]
 
 [project.urls]
