@@ -30,7 +30,6 @@ dependencies = [
 	"polars",
 	"plotly",
 	"pysam",
-	"biopython",
 ]
 
 [project.urls]
