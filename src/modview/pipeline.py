@@ -1,6 +1,7 @@
 from typing import Optional
 from pathlib import Path
 import polars as pl
+import pysam
 
 from modview.data_structures import BedFile, FilterConfig, ModView
 from modview.config import ModkitConfig, GencodeConfig
@@ -15,7 +16,8 @@ class ModPipeline:
         self.reference: Optional[pl.DataFrame] = None
         self.config: FilterConfig = FilterConfig() 
         self.filter_mode: Optional[str] = None
-        self._reference_chromosome: Optional[str] = None
+        self.fasta: Optional[pysam.FastaFile] = None
+        self.target_sequence: Optional[str] = None
 
     def load_bed_files(
             self,
@@ -120,7 +122,7 @@ class ModPipeline:
             sep: Colum separator (default: tab)
 
         Returns:
-            ValueError: Self for method chaining
+            self: Self for method chaining
         
         Raises:
             ValueError: If file invalid or loading fails
@@ -148,6 +150,48 @@ class ModPipeline:
         except Exception as e:
             raise ValueError(f"Error loading reference {path}: {e}")    
         
+    def load_fasta(
+            self,
+            fasta_path: Path | str
+    ) -> "ModPipeline":
+        """
+        Load a FASTA file and create an indexed pysam.FastaFile object.
+
+        Automatically creates a .fai inedex file if it doesn't exist.
+        The FASTA file remains open for efficient sequence retrieval.
+
+        Args: 
+            fasta_path: Path to FASTA file (.fa, .fasta, or .fas)
+        
+        Returns: 
+            self: For method chaining
+        
+        Raises:
+            ValueError: If file doesn't exist or has invalid format
+        """
+        path = Path(fasta_path)
+
+        if not path.exists():
+            raise ValueError(f"FASTA file not foung: {path}")
+        if not path.is_file():
+            raise ValueError(f"Path exists but is not a file: {path}")
+        if path.suffix.lower() not in [".fa", ".fasta", ".fas"]:
+            raise ValueError(f"Invalid FASTA format: {path.suffix}")
+        
+        fai_path = path.with_suffix(path.suffix + ".fai")
+        if not fai_path.exists():
+            print("Indexing FASTA file...")
+        
+        try:
+            self.fasta = pysam.FastaFile(fasta_path)
+            print(f"Loaded FASTA: {path.name}\n"+
+                  "-"*50)
+        
+        except Exception as e:
+            raise ValueError(f"Error loading FASTA {path}: {e}")
+        
+        return self
+    
     def filter_bed_files(
             self,
             config: Optional[FilterConfig] = None
@@ -211,7 +255,7 @@ class ModPipeline:
             pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
         )
 
-        self._filter_bed_by_reference_chromosome()
+        self._filter_bed_by_target()
         print(f"Filtered reference by gene: {gene_name}\n"
               + "-" * 50)
 
@@ -241,7 +285,7 @@ class ModPipeline:
             pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
         )
 
-        self._filter_bed_by_reference_chromosome()
+        self._filter_bed_by_target()
         print(f"Filtered reference by transcript: {transcript_id}")
 
         return self
@@ -282,10 +326,47 @@ class ModPipeline:
             & (pl.col("End") <= end)   
         )
 
-        self._filter_bed_by_reference_chromosome() #? Range could be spanning multiple chromosomes
+        self._filter_bed_by_target()
         print(f"Filtered reference by position: {chromosome}:{start}-{end}")
 
         return self
+    
+    def _fetch_fatsa(
+            self, 
+            chromosome: str,
+            start: int,
+            end: int
+    ) -> None:
+        """
+        Fetch nucleotide sequence from loaded FASTA file. 
+
+        Args:
+            chromosome: Chromosome name (with or without 'chr' prefix)
+            start: Start position (0-based)
+            end: End position (0-based, exclusive)
+        
+        Returns: 
+            None
+        """ 
+        if self.fasta is None: 
+            raise ValueError("No FASTA file loaded. Call load_fasta() first.")
+        if start < 0 or end < 0:
+            raise ValueError("Start and end positions must be non-negative")
+        if start >= end: 
+            raise ValueError("Starting positions must be less than end position")
+        
+        if not chromosome.startswith("chr"):
+            chromosome = "chr" + chromosome
+
+        try:
+            seq = self.fasta.fetch(chromosome, start, end)
+            self.target_sequence = seq
+            self.fasta.close()
+            print(f"Fechted sequence from FASTA file. Sequence length: {len(seq)}")
+        
+        except Exception as e:
+            raise ValueError(f"Error fetching FASTA sequence: {e}")
+
         
     def annotate(self) -> ModView:
         """
@@ -356,25 +437,65 @@ class ModPipeline:
         
         return annotated_bedfiles
 
-    def _filter_bed_by_reference_chromosome(self) -> None:
+    def _filter_bed_by_target(self):
         """
-        Filter .bed files by chromosome from reference (lazy evaluation).
-        """
-        if self._reference_chromosome is None:
-            self._reference_chromosome = (
-                self.reference
-                .select(pl.col("Chromosome").first())
-                .collect()
-                .item()
-            )
+        Docstring für _filter_bed_by_target_position
         
-        chromosome = self._reference_chromosome
+        :param self: Beschreibung
+        :param target: Beschreibung
+        :type target: str
+        """
+        try:
+            target = self._extract_target_from_reference()
 
-        for bedfile in self.samples.values():
-            bedfile.dataframe = bedfile.dataframe.filter(
-                pl.col("Chromosome") == chromosome
-            )
+            for bedfile in self.samples.values():
+                bedfile.dataframe = bedfile.dataframe.filter(
+                    (pl.col("Chromosome") == target["Chromosome"]) &
+                    (pl.col("Start") >= target["Start"]) &
+                    (pl.col("End") < target["End"])
+                )
+            
+            self._fetch_fatsa(target["Chromosome"], target["Start"], target["End"])
+
+        except Exception as e:
+            raise ValueError(f"Error filtering .bed files by target: {e}")
         
+    def _extract_target_from_reference(self) -> dict[str, str | int]:
+        
+        if ":" not in self.filter_mode:
+            try:
+                target = (
+                    self.reference
+                    .filter(pl.col("Feature_Type") == self.filter_mode)
+                    .select(["Chromosome", "Start", "End"])
+                    .collect() 
+                    .to_dicts()[0]
+                )
+
+                return target
+            
+            except Exception as e: 
+                raise ValueError(f"Error extracting target region from reference: {e}")
+        
+        else:
+            try:
+                parts = self.filter_mode.split(":")
+                chromosome = parts[0]
+                start = int(parts[1])
+                end = int(parts[2])
+
+                target["Chromsome"] = chromosome
+                target["Start"] = start
+                target["End"] = end
+
+                return target
+            
+            except Exception as e:
+                raise ValueError(f"Error extracting target region from reference: {e}")
+
+
+
+
     def _extract_modview_metadata(
             self,
             reference_df: pl.DataFrame
