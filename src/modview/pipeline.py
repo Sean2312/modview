@@ -521,7 +521,7 @@ class ModPipeline:
             if self.filter_mode == "gene":
                 pattern = r'gene_name "([^"]+)"'
             else: # Transcript
-                pattern = r'trancript_id "([^"]+)"'
+                pattern = r'transcript_id "([^"]+)"'
             
             name = (
                 feature_row["Additional_Key_Value_Pairs"]
