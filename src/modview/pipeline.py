@@ -480,12 +480,13 @@ class ModPipeline:
         
         else:
             try:
+                target = {}
                 parts = self.filter_mode.split(":")
                 chromosome = parts[0]
                 start = int(parts[1])
                 end = int(parts[2])
 
-                target["Chromsome"] = chromosome
+                target["Chromosome"] = chromosome
                 target["Start"] = start
                 target["End"] = end
 
