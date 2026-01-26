@@ -37,4 +37,5 @@ class ModView:
     gene_start: int
     gene_end: int
     exons: list[tuple[int, int]]
+    sequence: str
     bedfiles: Optional[list[BedFile]] = None

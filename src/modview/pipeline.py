@@ -331,7 +331,7 @@ class ModPipeline:
 
         return self
     
-    def _fetch_fatsa(
+    def _fetch_fasta(
             self, 
             chromosome: str,
             start: int,
@@ -382,11 +382,12 @@ class ModPipeline:
         
         # Initialize ModView metadata
         chromosome, name, start, end, exons = self._extract_modview_metadata(reference_collected)
+        sequence = self.target_sequence
 
         annotated_bedfiles = self._annotate_all_samples(reference_collected)
 
         # Create and popualte ModView
-        modview = ModView(chromosome, name, start, end, exons)
+        modview = ModView(chromosome, name, start, end, exons, sequence)
         modview.bedfiles = annotated_bedfiles
 
         print(f"Created ModView with {len(annotated_bedfiles)} annotated samples")
@@ -455,7 +456,7 @@ class ModPipeline:
                     (pl.col("End") < target["End"])
                 )
             
-            self._fetch_fatsa(target["Chromosome"], target["Start"], target["End"])
+            self._fetch_fasta(target["Chromosome"], target["Start"], target["End"])
 
         except Exception as e:
             raise ValueError(f"Error filtering .bed files by target: {e}")
@@ -492,9 +493,6 @@ class ModPipeline:
             
             except Exception as e:
                 raise ValueError(f"Error extracting target region from reference: {e}")
-
-
-
 
     def _extract_modview_metadata(
             self,
