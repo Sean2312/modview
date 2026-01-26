@@ -13,15 +13,15 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
 
         row = i + 1
 
-        fig.add_trace(go.Scatter(
+        fig.add_trace(go.Bar(
             x=pos,
             y=modfreq,
-            mode='markers',
             marker=dict(
-                size=7,
                 color=modfreq_bar_colors,
+                line=dict(width=0)
             ),
             name=f"{bedfile.name} modification frequency",
+            width=1,
             showlegend=False,
             hovertemplate=
                 '<b>Type:</b> %{customdata[0]}<br>'
@@ -35,22 +35,6 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             ))
         ), row=row, col=1)
 
-        # Create lines connecting scatter to baseline
-        for j in range(len(pos)):
-            fig.add_shape(
-                type="line",
-                x0=pos[j],
-                x1=pos[j],
-                y0=0,
-                y1=modfreq[j],
-                xref=f"x{row}",
-                yref=f"y{row}",
-                line=dict(
-                    color=modfreq_bar_colors[j],
-                    width=1.5
-                )
-            )
-
         fig.update_yaxes(
             title_text=f"<b>{bedfile.name}<b>",
             title_font=dict(size=15),
@@ -61,6 +45,7 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             zerolinewidth=1,
             zerolinecolor='rgba(128,128,128,0.3)',
             range=[0, 100],
+            fixedrange=True,
             row=row, col=1
         )
         
@@ -72,7 +57,6 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
         )
         
         fig.update_layout(
-            barmode="overlay",
             barcornerradius="15"
         )
 
