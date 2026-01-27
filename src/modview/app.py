@@ -21,8 +21,8 @@ pipeline.load_bed_files({
 pipeline.filter_bed_files()
 pipeline.load_reference("/Users/lennartbraun/Master/modview/tests/data/gencode.v49.annotation.gtf")
 pipeline.load_fasta("/Users/lennartbraun/Master/modview/tests/data/GRCh38.primary_assembly.genome.fa")
-#modview = pipeline.filter_reference_chrom_pos("14", 21498138, 21511340)
-modview = pipeline.filter_reference_by_gene(gene_name="METTL3")
+modview = pipeline.filter_reference_by_pos("14", 21498138, 21511340)
+#modview = pipeline.filter_reference_by_gene(gene_name="METTL3")
 #modview = pipeline.filter_reference_by_transcript(transcript_id="ENST00000298717.9")
 
 modview = pipeline.annotate()
@@ -37,7 +37,6 @@ app = Dash(__name__)
 app.layout = html.Div(
     style={"width": "95%", "margin": "auto"},
     children=[
-        html.H1("Modification Landscape"),
         dcc.Graph(
             id="modview-graph",
             figure=fig,
@@ -46,12 +45,15 @@ app.layout = html.Div(
         dcc.Store(
             id="range-store",
             data={
-                "start": 0,
-                "end": modview.gene_end - modview.gene_start
+                "start": modview.gene_start,
+                "end": modview.gene_end
             }
         )
     ]
 )
+
+start_global = modview.gene_start
+end_global = modview.gene_end
 
 @callback(
     Output("modview-graph", "figure"),
@@ -99,9 +101,7 @@ def update_sequence(relayout, fig_dict, stored_range):
     
     # Create new sequence trace
     if window <= WINDOW_SIZE:
-        # FIXED: modview.sequence is already the gene sequence, not the full chromosome
-        # So we just slice it directly with the relative coordinates
-        window_seq = modview.sequence[start:end]
+        window_seq = modview.sequence[start - start_global:end - end_global]
         
         print(f"Sequence length: {len(window_seq)}")
         print(f"First 10 chars: {window_seq[:10]}")
