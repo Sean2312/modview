@@ -5,7 +5,7 @@ from modview.config import MODIFICATION_COLORS
 def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
     for i, bedfile in enumerate(modview.bedfiles):
         df = bedfile.dataframe
-        pos = (df["Start"] - modview.gene_start).to_list()
+        pos = df["Start"].to_list()
         modification = df["Modified_Base_Code"].to_list()
         modfreq_bar_colors = [MODIFICATION_COLORS.get(m)[1] for m in modification]
         coverage = df["Score"].to_list()

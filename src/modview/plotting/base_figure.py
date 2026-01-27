@@ -24,8 +24,8 @@ def base_figure(modview: ModView):
 
     fig.add_shape(
         type="line",
-        x0=0,
-        x1=target_range,
+        x0=modview.gene_start,
+        x1=modview.gene_end,
         y0=0.5,
         y1=0.5,
         line=dict(color="#2C3E50", width=6),
@@ -36,8 +36,8 @@ def base_figure(modview: ModView):
     for exon_start, exon_end in modview.exons:
         fig.add_shape(
             type="rect",
-            x0=exon_start - modview.gene_start,
-            x1=exon_end - modview.gene_start,
+            x0=exon_start,
+            x1=exon_end,
             y0=0.3,
             y1=0.7,
             fillcolor="#3498DB",
@@ -47,7 +47,8 @@ def base_figure(modview: ModView):
         )
     
     fig.update_xaxes(
-        range=[0, target_range],
+        #range=[0, target_range],
+        range=[modview.gene_start, modview.gene_end],
         title_text=f"<b>{modview.gene_name}<b>",
         title_font=dict(size=13),
         showgrid=True,
@@ -66,7 +67,8 @@ def base_figure(modview: ModView):
 
     # Configure axes for sequence row (second to last)
     fig.update_xaxes(
-        range=[0, target_range],
+        #range=[0, target_range],
+        range=[modview.gene_start, modview.gene_end],
         showgrid=True,
         row=sequence_row, col=1
     )
