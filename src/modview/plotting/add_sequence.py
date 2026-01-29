@@ -24,7 +24,7 @@ def add_sequence(fig: go.Figure, modview: ModView) -> go.Figure:
                 text=text,
                 textfont=dict(
                     familiy="monospace",
-                    size=14,
+                    size=11,
                     color=nucleotide_color
                 ),
                 showlegend=False,

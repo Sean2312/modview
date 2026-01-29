@@ -24,6 +24,7 @@ def add_traces(fig: go.Figure, modview: ModView) -> go.Figure:
             width=1,
             showlegend=False,
             hovertemplate=
+                '<b>Position:</b> %{x:d}<br>'
                 '<b>Type:</b> %{customdata[0]}<br>'
                 '<b>Modification Frequency:</b> %{customdata[1]:.2f}%<br>'
                 '<b>Coverage:</b> %{customdata[2]}'
