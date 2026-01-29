@@ -49,8 +49,8 @@ def base_figure(modview: ModView):
     fig.update_xaxes(
         #range=[0, target_range],
         range=[modview.gene_start, modview.gene_end],
-        title_text=f"<b>{modview.gene_name}<b>",
-        title_font=dict(size=13),
+        title_text=f"<b>{modview.gene_name} ({modview.strand})<b>",
+        title_font=dict(size=16),
         showgrid=True,
         gridwidth=1,
         gridcolor='rgba(128,128,128,0.1)',

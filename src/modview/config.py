@@ -39,4 +39,4 @@ NUCLEOTIDE_COLORS = {
     "G" : "orange"
 }
 
-WINDOW_SIZE = 270
+WINDOW_SIZE = 400

@@ -381,13 +381,13 @@ class ModPipeline:
             raise ValueError(f"Reference is empty after filtering")
         
         # Initialize ModView metadata
-        chromosome, name, start, end, exons = self._extract_modview_metadata(reference_collected)
+        chromosome, name, start, end, strand, exons = self._extract_modview_metadata(reference_collected)
         sequence = self.target_sequence
 
         annotated_bedfiles = self._annotate_all_samples(reference_collected)
 
         # Create and popualte ModView
-        modview = ModView(chromosome, name, start, end, exons, sequence)
+        modview = ModView(chromosome, name, start, end, strand, exons, sequence)
         modview.bedfiles = annotated_bedfiles
 
         print(f"Created ModView with {len(annotated_bedfiles)} annotated samples")
@@ -530,13 +530,20 @@ class ModPipeline:
                 .item()
             )
 
+            strand= (
+                feature_row
+                .filter(pl.col("Additional_Key_Value_Pairs").str.contains(pattern))
+                .select("Strand")
+                .item()
+            )
+
             chromosome = feature_row["Chromosome"].item()
             start = int(feature_row["Start"].min())
             end = int(feature_row["End"].max())
 
         exons = self._extract_exons(reference_df)
 
-        return chromosome, name, start, end, exons
+        return chromosome, name, start, end, strand, exons
     
     def _extract_exons(self, reference_df: pl.DataFrame) -> list[tuple[int, int]]:
         """Extract and merge overlapping exon intervals."""
