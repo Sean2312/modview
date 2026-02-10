@@ -1,21 +1,20 @@
-from typing import Optional
-from pathlib import Path
 import polars as pl
 import pysam
+from typing import Optional
+from pathlib import Path
 
-from modview.data_structures import BedFile, FilterConfig, ModView
+
+from modview.data_structures import BedFile, ModView
 from modview.config import ModkitConfig, GencodeConfig
 from modview.helper import _merge_overlapping_intervals
 
-
-class ModPipeline:
-    """Main pipeline for loading and processing RNA modification data"""
+class ModPipeline: 
+    """Main Pipeline for loading and processing RNA modification data"""
 
     def __init__(self):
-        self.samples: dict[str, BedFile] = {}
-        self.reference: Optional[pl.DataFrame] = None
-        self.config: FilterConfig = FilterConfig() 
-        self.filter_mode: Optional[str] = None
+        self.samples = dict[str, BedFile] 
+        self.reference = pl.DataFrame
+        self.filter_mode = str
         self.fasta: Optional[pysam.FastaFile] = None
         self.target_sequence: Optional[str] = None
 
@@ -23,7 +22,7 @@ class ModPipeline:
             self,
             files_by_condition: dict[str, list[str | Path]],
             sep: str = "\t",
-        ) -> "ModPipeline":
+    ) -> "ModPipeline":
         """
         Load .bed files grouped by experimental conditions (lazy evaluation)
 
@@ -37,10 +36,10 @@ class ModPipeline:
         Raises:
             ValueError: If no files provided or all files fail to load
             TypeError: If paths not provided as list/tuple
-        """        
+        """
 
         if not files_by_condition:
-            raise ValueError("No files provided. Expected non-empty dictionary.")
+            raise ValueError("No files provided. Expected non-empty dictionary")
         
         bedfile_objects = {}
         failed_files = []
@@ -51,15 +50,15 @@ class ModPipeline:
                     f"Expected list of paths for condition '{condition}', "
                     f"got {type(paths).__name__}"
                 )
-
-            for path in paths: 
+            
+            for path in paths:
                 result = self._load_single_bed_file(path, condition, sep)
 
                 if result["success"]:
                     bedfile_objects[result["name"]] = result["bedfile"]
-                else: 
+                else:
                     failed_files.append((path, result["error"]))
-        
+
         self._handle_load_results(bedfile_objects, failed_files, files_by_condition)
         self.samples = bedfile_objects
 
@@ -110,7 +109,7 @@ class ModPipeline:
             return {"success": False, "error": f"Unexpected error {str(e)}"}
 
     def load_reference(
-            self,
+            self, 
             gencode_path: Path | str,
             sep: str = "\t"
     ) -> "ModPipeline":
@@ -143,13 +142,12 @@ class ModPipeline:
                 new_columns=GencodeConfig.GENCODE_COLS
             ).select(GencodeConfig.ESSENTIAL_COLS)
 
-            print(f"Loaded reference: {path.name}\n"
-                  + "-"*50)
+            print(f"Loaded reference: {path.name}")
             return self
 
         except Exception as e:
-            raise ValueError(f"Error loading reference {path}: {e}")    
-        
+            raise ValueError(f"Error loading reference {path}: {e}")
+
     def load_fasta(
             self,
             fasta_path: Path | str
@@ -184,8 +182,7 @@ class ModPipeline:
         
         try:
             self.fasta = pysam.FastaFile(fasta_path)
-            print(f"Loaded FASTA: {path.name}\n"+
-                  "-"*50)
+            print(f"Loaded FASTA: {path.name}")
         
         except Exception as e:
             raise ValueError(f"Error loading FASTA {path}: {e}")
@@ -194,360 +191,410 @@ class ModPipeline:
     
     def filter_bed_files(
             self,
-            config: Optional[FilterConfig] = None
+            min_coverage: int = None,
+            min_modification_frequency: float = None
     ) -> "ModPipeline":
         """
         Apply coverage and modification frequency filters (lazy evaluation).
-        
+    
         Filters applied to: 
             - Score (coverage): >= min_coverage 
             - Percent_Modified: >= min_modification_frequency 
 
         Args: 
-            config: FilterConfig with thresholds (default: coverage= 20, mod_freq=10.0)
-        
+            min_coverage: Positions where coverage < min_coverage are removed
+            min_modification_frequency: Positions with modification frequency < min_modification_frequency are removed
+
         Returns: 
             Self for method chaining
 
         Raises:
-            ValueError: If no sample loaded
+            ValueError: If no sample loaded or invalid filter values
         """
         if not self.samples:
             raise ValueError("No samples loaded. Call load_bed_files() first.")
         
-        if config:
-            self.config = config
+        if not min_coverage and not min_modification_frequency:
+            raise ValueError(f"At least one filter value must be provided")
         
+        if min_coverage is not None and min_coverage < 0:
+            raise ValueError("Coverage must be non-negative")
+        if min_modification_frequency is not None and not 0 <= min_modification_frequency <= 100:
+            raise ValueError("Modification frequency must be between 0 and 100")
+        
+        conditions = []
+
+        if min_coverage is not None:
+            conditions.append(pl.col("Score") >= min_coverage)
+        if min_modification_frequency is not None:
+            conditions.append(pl.col("Percent_Modified") >= min_modification_frequency)
+            
+        filter_expr = conditions[0] if len(conditions) == 1 else conditions[0] & conditions[1]
         for bedfile in self.samples.values():
-            bedfile.dataframe = bedfile.dataframe.filter(
-                (pl.col("Score") >= self.config.min_coverage) &
-                (pl.col("Percent_Modified") >= self.config.min_modification_frequency)
-            )
-        
+            bedfile.dataframe = bedfile.dataframe.filter(filter_expr)
+
         print(
-            f"Applied filters to .bed files: coverage>={self.config.min_coverage}, "
-            f"mod_freq>={self.config.min_modification_frequency}\n"
-            + "-" * 50)
+            f"Applied filters to .bed files: coverage>={min_coverage}, "
+            f"mod_freq>={min_modification_frequency}"
+        )
         
         return self
-        
-    def filter_reference_by_gene(self, gene_name: str) -> "ModPipeline": 
-        """
-        Filter reference to specific gene (lazy evaluation).
-        
+    
+    def add_target(
+            self, 
+            gene_name: str = None, 
+            transcript_id: str = None,
+            genomic_position: tuple[str, int, int] = None
+    ) -> "ModPipeline":
+        """    
+        Filter reference by gene_name, transcript_id, or genomic position (lazy evaluation).
+        Exactly one filter type must be provided.
+    
         Args:
             gene_name: Gene name (e.g. 'BRCA1')
-        
+            transcript_id: Transcript ID (e.g. 'ENST00000357654.9')
+            position: Tuple of (chromosome, start, end) for genomic position
+    
         Returns:
             Self for method chaining
-        
-        Raises: 
-            ValueError: If gene_name empty or reference not loaded
-        """
-        self._validate_reference_loaded()
-        if not gene_name:
-            raise ValueError("Gene name cannot be empty")
-        
-        self.filter_mode = "gene"
-        pattern = f'gene_name "{gene_name}"'
-
-        self.reference = self.reference.filter(
-            pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
-        )
-
-        self._filter_bed_by_target()
-        print(f"Filtered reference by gene: {gene_name}\n"
-              + "-" * 50)
-
-        return self
-
-    def filter_reference_by_transcript(self, transcript_id: str) -> "ModPipeline":
-        """
-        Filters reference to specific transcript (lazy evaluation).
-
-        Args:
-            trnascript_id: Transcript ID (e.g. "ENST00000357654")
-        
-        Returns: 
-            Self for method chaining
-        
+    
         Raises:
-            ValueError: If transcript_id empty or reference not loaded 
+            ValueError: If not exactly one filter provided, or reference not loaded
         """
-        self._validate_reference_loaded()
-        if not transcript_id:
-            raise ValueError("Transcript ID cannot be empty")
-        
-        self.filter_mode = "transcript"
-        pattern = f'transcript_id "{transcript_id}"'
+        if self.reference is None:
+            raise ValueError("No reference loaded. Call load_reference() first")
 
-        self.reference = self.reference.filter(
-            pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
-        )
+        filters_provided = sum([
+            gene_name is not None,
+            transcript_id is not None,
+            genomic_position is not None
+        ])
 
-        self._filter_bed_by_target()
-        print(f"Filtered reference by transcript: {transcript_id}")
+        if filters_provided == 0: 
+            raise ValueError("Must provide exactly one filter: gene_name, transcript_id or genomic_position")
+        if filters_provided > 1:
+            raise ValueError("Too many filter types provided. Choose one: gene_name, transcript_id or genomic_position")
 
+        if gene_name:
+            if len(gene_name.strip()) == 0:
+                raise ValueError("Gene name cannot be empty")
+            
+            self.filter_mode = "gene"
+            pattern = f'gene_name "{gene_name}"'
+            self.reference = self.reference.filter(
+                pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
+            )
+
+            print(f"Filtered for target gene name: {gene_name}")
+        elif transcript_id:
+            if len(transcript_id.strip()) == 0:
+                raise ValueError("Transcript ID cannot be empty")
+            
+            self.filter_mode = "transcript"
+            pattern = f'transcript_id "{transcript_id}"'
+            self.reference = self.reference.filter(
+                pl.col("Additional_Key_Value_Pairs").str.contains(pattern)
+            )
+
+            print(f"Filtered for target transcript ID: {transcript_id}")
+        elif genomic_position:
+            chromosome, start, end = genomic_position
+            if start >= end:
+                raise ValueError(f"Start ({start}) must be < end ({end})")
+            if start < 0 or end < 0:
+                raise ValueError(f"Start and end positions must be non-negative")
+            if not chromosome.startswith("chr"):
+                chromosome = "chr" + chromosome
+
+            self.filter_mode = f"{chromosome}:{start}-{end}"
+            self.reference = self.reference.filter(
+                (pl.col("Chromosome") == chromosome)
+                & (pl.col("Start") >= start)
+                & (pl.col("End") <= end)  
+            )
+
+            print(f"Filtered reference by target genomic position: {chromosome}:{start}-{end}")
+
+        self._filter_bed_files_by_target()
         return self
 
-    def filter_reference_by_pos(
+    def _fetch_fasta(
             self,
             chromosome: str,
             start: int,
-            end: int
-    ) -> "ModPipeline":
-        """
-        Filter reference to genomic position range (lazy evaluation).
-
-        Args:
-            chromosome: Chromosome name (with or without 'chr' prefix)
-            start: Start position (0-based)
-            end: End position (0-based, exclusive)
-        
-        Returns: 
-            Self for method chaining
-        
-        Raises: 
-            ValueError: If start > end or reference not loaded
-        """
-        self._validate_reference_loaded()
-        if start > end:
-            raise ValueError(f"Start ({start}) must be <= end ({end})")
-        
-        if not chromosome.startswith("chr"):
-            chromosome = "chr" + chromosome
-        
-        self.filter_mode = f"{chromosome}:{start}:{end}"
-        self._reference_chromosome = chromosome 
-
-        self.reference = self.reference.filter(
-            (pl.col("Chromosome") == chromosome)
-            & (pl.col("Start") >= start)
-            & (pl.col("End") <= end)   
-        )
-
-        self._filter_bed_by_target()
-        print(f"Filtered reference by position: {chromosome}:{start}-{end}")
-
-        return self
-    
-    def _fetch_fasta(
-            self, 
-            chromosome: str,
-            start: int,
-            end: int
+            end: int, 
     ) -> None:
         """
-        Fetch nucleotide sequence from loaded FASTA file. 
-
+        Fetch nucleotide sequence from loaded FASTA file based on target's positional values.
+         
         Args:
             chromosome: Chromosome name (with or without 'chr' prefix)
             start: Start position (0-based)
             end: End position (0-based, exclusive)
-        
-        Returns: 
-            None
-        """ 
-        if self.fasta is None: 
+        """
+        if self.fasta is None:
             raise ValueError("No FASTA file loaded. Call load_fasta() first.")
-        if start < 0 or end < 0:
-            raise ValueError("Start and end positions must be non-negative")
-        if start >= end: 
-            raise ValueError("Starting positions must be less than end position")
-        
-        if not chromosome.startswith("chr"):
-            chromosome = "chr" + chromosome
 
         try:
             seq = self.fasta.fetch(chromosome, start, end)
             self.target_sequence = seq
             self.fasta.close()
+
             print(f"Fechted sequence from FASTA file. Sequence length: {len(seq)}")
-        
         except Exception as e:
             raise ValueError(f"Error fetching FASTA sequence: {e}")
 
-        
-    def annotate(self) -> ModView:
+    def map_modifications_to_target(self) -> ModView:
         """
-        Annotate .bed files with reference and create ModView object.
+        Maps RNA modification positions of bedMethyl files to the target region.
+        Creates ModView object.
 
-        Returns:
-            ValueError: If reference empty or annotation fails
-        """
+        Returns: 
+            ModView: Object containing all the information for plotting 
+        
+        Raises:
+
+        """        
         reference_collected = self.reference.collect()
-
         if reference_collected.is_empty():
-            raise ValueError(f"Reference is empty after filtering")
+            raise ValueError("Reference is empty after filtering")
         
-        # Initialize ModView metadata
-        chromosome, name, start, end, strand, exons = self._extract_modview_metadata(reference_collected)
+        metadata = self._extract_modview_metadata(reference_collected)
         sequence = self.target_sequence
 
-        annotated_bedfiles = self._annotate_all_samples(reference_collected)
+        mapped_bed_files = self._map_all_samples(reference_collected)
 
-        # Create and popualte ModView
-        modview = ModView(chromosome, name, start, end, strand, exons, sequence)
-        modview.bedfiles = annotated_bedfiles
+        if self.filter_mode not in ["gene", "transcript"]:
+            modview = ModView(
+                chromosome=metadata["Chromosome"],
+                gene_name=metadata["Name"],
+                gene_start=metadata["Start"],
+                gene_end=metadata["End"],
+                strand=metadata["Strand"],
+                exons=None,
+                exons_forward=metadata["Exons"][0],
+                exons_reverse=metadata["Exons"][1],
+                sequence=sequence
+            )
+        else: 
+            modview = ModView(
+                chromosome=metadata["Chromosome"],
+                gene_name=metadata["Name"],
+                gene_start=metadata["Start"],
+                gene_end=metadata["End"],
+                strand=metadata["Strand"],
+                exons=metadata["Exons"],
+                exons_forward=None,
+                exons_reverse=None,
+                sequence=sequence
+            )
 
-        print(f"Created ModView with {len(annotated_bedfiles)} annotated samples")
+        modview.bed_files = mapped_bed_files
+        print(f"Created ModView with {len(mapped_bed_files)} annotated samples")
 
         return modview
     
-    def _annotate_all_samples(
+    def _map_all_samples(
             self,
             reference_collected: pl.DataFrame
     ) -> list[BedFile]:
-        """Annotate all .bed files with collected reference."""
-        annotated_bedfiles = []
+        """
+        Map RNA modification data of all bedMethyl files to the target region.
+        
+        Args: 
+            reference_collected: Reference filtered for target region
+        
+        Returns: 
+            list[BedFile]: List containing processed bedMethyl files
+        """
+        mapped_bed_files = []
         reference_lazy = reference_collected.lazy()
-
+        
         for name, bedfile in self.samples.items():
             try:
-                annotated = (
+                mapped = (
                     bedfile.dataframe
                     .join_where(
                         reference_lazy,
                         [
                             pl.col("Chromosome") == pl.col("Chromosome_right"),
                             pl.col("Start") >= pl.col("Start_right"),
-                            pl.col("End") <= pl.col("End_right")
+                            pl.col("End") < pl.col("End_right")   
                         ]
                     )
                     .unique(subset=["Chromosome", "Start", "End"])
                     .collect()
                 )
-
-                if annotated.is_empty():
+            
+                if mapped.is_empty():
                     print(f"WARNING: No annotations found for sample '{name}'")
                     continue
-
-                bedfile.dataframe = annotated
-                annotated_bedfiles.append(bedfile)
-
-                print(f"Annotated sample: {name} ({len(annotated)} positions)")
-            
+                    
+                bedfile.dataframe = mapped
+                mapped_bed_files.append(bedfile)
+                print(f"Annotated sample: {name} ({len(mapped)} positions)")
+        
             except Exception as e:
                 print(f"Error annotating {name}: {e}")
                 continue
-
-        print('-' * 50)
-
-        if not annotated_bedfiles:
-            raise ValueError("No samples successfully annotated")
         
-        return annotated_bedfiles
+        if not mapped_bed_files:
+            raise ValueError(f"No samples successfully mapped to target")
+        
+        return mapped_bed_files
 
-    def _filter_bed_by_target(self):
+    def _filter_bed_files_by_target(self) -> None:
         """
-        Docstring für _filter_bed_by_target_position
-        
-        :param self: Beschreibung
-        :param target: Beschreibung
-        :type target: str
+        Filter bedMethyl files by target's region (lazy evaluation).
         """
         try:
-            target = self._extract_target_from_reference()
+            target_region = self._extract_target_region_from_reference()
 
-            for bedfile in self.samples.values():
-                bedfile.dataframe = bedfile.dataframe.filter(
-                    (pl.col("Chromosome") == target["Chromosome"]) &
-                    (pl.col("Start") >= target["Start"]) &
-                    (pl.col("End") < target["End"])
-                )
+            if target_region["Strand"] is not None: 
+                for bedfile in self.samples.values():
+                    bedfile.dataframe = bedfile.dataframe.filter(
+                        (pl.col("Chromosome") == target_region["Chromosome"]) &
+                        (pl.col("Start") >= target_region["Start"]) &
+                        (pl.col("End") < target_region["End"]) &
+                        (pl.col("Strand") == target_region["Strand"])
+                    )
+            else:
+                for bedfile in self.samples.values():
+                    bedfile.dataframe = bedfile.dataframe.filter(
+                        (pl.col("Chromosome") == target_region["Chromosome"]) &
+                        (pl.col("Start") >= target_region["Start"]) &
+                        (pl.col("End") < target_region["End"])
+                    )
             
-            self._fetch_fasta(target["Chromosome"], target["Start"], target["End"])
+            self._fetch_fasta(target_region["Chromosome"], target_region["Start"], target_region["End"])
 
         except Exception as e:
-            raise ValueError(f"Error filtering .bed files by target: {e}")
+            raise ValueError(f"Error filtering bedMethyl files by target region: {e}")
+
+    def _extract_target_region_from_reference(self) -> dict[str, str | int]:
+        """
+        Extracts genomic coordinates of the target by collecting the reference filter query.
+        Only one row is collected. 
         
-    def _extract_target_from_reference(self) -> dict[str, str | int]:
-        
-        if ":" not in self.filter_mode:
+        Returns: 
+            dict: Dictionary of target's positional information (chromosome, start, end, strand).
+        """
+        if self.filter_mode in ["gene", "transcript"]:
             try:
-                target = (
+                rows = (
                     self.reference
                     .filter(pl.col("Feature_Type") == self.filter_mode)
-                    .select(["Chromosome", "Start", "End"])
-                    .collect() 
-                    .to_dicts()[0]
+                    .select(["Chromosome", "Start", "End", "Strand"])
+                    .limit(1)
+                    .collect()
+                    .to_dicts()
                 )
 
-                return target
-            
-            except Exception as e: 
+                if not rows:
+                    raise ValueError(f"Target {self.filter_mode} could not be found in reference")
+
+                target_region = rows[0]
+
+                print(f"Target region: {target_region}")
+                return target_region
+
+            except Exception as e:
                 raise ValueError(f"Error extracting target region from reference: {e}")
-        
-        else:
+        else: 
             try:
-                target = {}
-                parts = self.filter_mode.split(":")
-                chromosome = parts[0]
-                start = int(parts[1])
-                end = int(parts[2])
+                target_region = {}
+                chromosome, range = self.filter_mode.split(":")
+                start = int(range.split("-")[0])
+                end = int(range.split("-")[1])
 
-                target["Chromosome"] = chromosome
-                target["Start"] = start
-                target["End"] = end
+                target_region["Chromosome"] = chromosome
+                target_region["Start"] = start
+                target_region["End"] = end
+                target_region["Strand"] = None
 
-                return target
+                print(f"Target region: {target_region}")
+                return target_region
             
             except Exception as e:
                 raise ValueError(f"Error extracting target region from reference: {e}")
 
     def _extract_modview_metadata(
             self,
-            reference_df: pl.DataFrame
-    ) -> tuple[str, str, int, int, list[tuple[int, int]]]:
-        """Extract chromosome, name, boundaries, and exons from reference"""
-        
-        # Position-based filtering mode
-        if self.filter_mode and self.filter_mode.startswith("chr"):
-            parts = self.filter_mode.split(":")
-            chromosome = parts[0]
-            start = int(parts[1])
-            end = int(parts[2])
-            name = f"{chromosome}:{start}-{end}"
+            reference_collected: pl.DataFrame
+    ) -> dict[str: str | int | list[tuple[int, int]]]:
+        """
+        Extract chromosome, name, start, end, strand and exon ranges.
+        Creates frame for our ModView.
 
-        # Gene/transcript-based filtering mode
+        Args:
+            reference_collected: Collected reference query after applying all filters
+        
+        Returns:
+            dict[str: str | int | list[tuple[int, int]]]
+        """
+        if self.filter_mode and self.filter_mode not in ["gene", "transcript"]:
+            chromosome, range = self.filter_mode.split(":")
+            start = int(range.split("-")[0])
+            end = int(range.split("-")[1])
+            name = self.filter_mode
+            strand = None
+            exons = self._extract_exons_strand_specific(reference_collected)
+        
         else:
-            feature_row = reference_df.filter(
+            feature_row = reference_collected.filter(
                 pl.col("Feature_Type") == self.filter_mode
             )
 
             if feature_row.is_empty():
                 raise ValueError(f"No {self.filter_mode}-level annotation found")
             
-            # Extract name from metadata
             if self.filter_mode == "gene":
                 pattern = r'gene_name "([^"]+)"'
-            else: # Transcript
+            else:
                 pattern = r'transcript_id "([^"]+)"'
-            
+
+            chromosome = feature_row["Chromosome"].item()
+            start = int(feature_row["Start"].min())
+            end = int(feature_row["End"].max())
             name = (
                 feature_row["Additional_Key_Value_Pairs"]
                 .str.extract(pattern)
                 .item()
             )
-
             strand= (
                 feature_row
                 .filter(pl.col("Additional_Key_Value_Pairs").str.contains(pattern))
                 .select("Strand")
                 .item()
             )
+            exons = self._extract_exons_strand_unspecific(reference_collected)
+        
+        modview_metadata = {
+            "Chromosome" : chromosome,
+            "Start" : start,
+            "End" : end,
+            "Name" : name,
+            "Strand" : strand,
+            "Exons" : exons,
+        }
 
-            chromosome = feature_row["Chromosome"].item()
-            start = int(feature_row["Start"].min())
-            end = int(feature_row["End"].max())
+        return modview_metadata
 
-        exons = self._extract_exons(reference_df)
+    def _extract_exons_strand_unspecific(
+            self,
+            reference: pl.DataFrame
+    ) -> list[tuple[int, int]]:
+        """
+        Extract exon ranges of target gene or transcript.
 
-        return chromosome, name, start, end, strand, exons
-    
-    def _extract_exons(self, reference_df: pl.DataFrame) -> list[tuple[int, int]]:
-        """Extract and merge overlapping exon intervals."""
-        exon_rows = reference_df.filter(pl.col("Feature_Type") == "exon")
+        Args:
+            reference: Filtered reference
+
+        Returns:
+            list[tuple[int, int]]
+            List containing exon_start, exon_end of each exon within target range.
+        """
+        exon_rows = reference.filter(pl.col("Feature_Type") == "exon")
 
         if exon_rows.is_empty():
             raise ValueError("No exons found in reference")
@@ -556,15 +603,46 @@ class ModPipeline:
             (int(row[0]), int(row[1]))
             for row in exon_rows.select(["Start", "End"]).unique().iter_rows()
         ]
-
         exon_ranges.sort()
 
         return _merge_overlapping_intervals(exon_ranges)
 
-    def _validate_reference_loaded(self) -> None:
-        """Validate that reference is loaded before filtering"""
-        if self.reference is None:
-            raise ValueError("No reference loaded. Call load_reference_() first.")
+    def _extract_exons_strand_specific(
+            self,
+            reference: pl.DataFrame
+    ) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+        """
+        Extract exon ranges of forward and reverse strand.
+
+        Args:
+            reference: Filtered reference
+        
+        Returns: 
+            tuple[list[tuple[int, int]], list[tuple[int, int]]]
+            List containing exon_start, exon_end of each exon of that strand. 
+        """
+        forward_exon_rows = reference.filter(
+            (pl.col("Feature_Type") == "exon") &
+            (pl.col("Strand") == "+") 
+        )
+        reverse_exon_rows = reference.filter(
+            (pl.col("Feature_Type") == "exon") &
+            (pl.col("Strand") == "-") 
+        )
+
+        forward_exon_ranges = [
+            (int(row[0]), int(row[1]))
+            for row in forward_exon_rows.select(["Start", "End"]).unique().iter_rows()
+        ]
+        reverse_exon_ranges = [
+            (int(row[0]), int(row[1]))
+            for row in reverse_exon_rows.select(["Start", "End"]).unique().iter_rows()
+        ]
+
+        forward_exon_ranges.sort()
+        reverse_exon_ranges.sort()
+        
+        return _merge_overlapping_intervals(forward_exon_ranges), _merge_overlapping_intervals(reverse_exon_ranges)
 
     def _handle_load_results(
             self,
@@ -586,5 +664,4 @@ class ModPipeline:
         print(
             f"Summary: {len(bedfile_objects)}/{total_files} files loaded "
             f"across {len(files_by_condition)} conditions"
-            f"\n{'-'*50}"
         )

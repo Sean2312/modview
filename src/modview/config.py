@@ -7,7 +7,8 @@ class ModkitConfig:
         ]    
         ESSENTIAL_COLS: list[str] = [
             "Chromosome", "Start", "End",
-            "Modified_Base_Code", "Score", "Percent_Modified"
+            "Modified_Base_Code", "Score", 
+            "Strand", "Percent_Modified"
         ]
 
 class GencodeConfig:
@@ -20,7 +21,7 @@ class GencodeConfig:
             "Chromosome", "Feature_Type", "Start",
             "End", "Strand", "Additional_Key_Value_Pairs"
         ]
-    
+
 MODIFICATION_COLORS = {
     "a": ["m6A", "#003f5c"],
     "69426": ["Am", "#58508d"],

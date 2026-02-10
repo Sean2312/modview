@@ -1,13 +1,13 @@
 import plotly.graph_objects as go
-from modview.data_structures import ModView
-from modview.config import WINDOW_SIZE, NUCLEOTIDE_COLORS
+from modview.data_structures_new import ModView
+from modview.config_new import WINDOW_SIZE, NUCLEOTIDE_COLORS
 
 def add_sequence(fig: go.Figure, modview: ModView) -> go.Figure:
     start = modview.gene_start
     end = modview.gene_end
     range = abs(start - end)
     sequence = modview.sequence
-    n_files = len(modview.bedfiles)
+    n_files = len(modview.bed_files)
     sequence_row = n_files + 1
     
     if range <= WINDOW_SIZE:
