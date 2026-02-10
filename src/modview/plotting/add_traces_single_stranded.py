@@ -1,6 +1,6 @@
 import plotly.graph_objects as go
-from modview.data_structures_new import ModView
-from modview.config_new import MODIFICATION_COLORS
+from modview.data_structures import ModView
+from modview.config import MODIFICATION_COLORS
 
 def add_traces_single_stranded(fig: go.Figure, modview: ModView) -> go.Figure:
     for i, bedfile in enumerate(modview.bed_files):

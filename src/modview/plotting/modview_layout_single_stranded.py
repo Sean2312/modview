@@ -1,6 +1,6 @@
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from modview.data_structures_new import ModView
+from modview.data_structures import ModView
 from modview.config import MODIFICATION_COLORS
 
 def modview_layout_single_stranded(modview: ModView):

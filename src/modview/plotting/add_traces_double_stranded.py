@@ -1,6 +1,6 @@
 import plotly.graph_objects as go
-from modview.data_structures_new import ModView
-from modview.config_new import MODIFICATION_COLORS
+from modview.data_structures import ModView
+from modview.config import MODIFICATION_COLORS
 import polars as pl
 
 def add_traces_double_stranded(fig: go.Figure, modview: ModView) -> go.Figure:
