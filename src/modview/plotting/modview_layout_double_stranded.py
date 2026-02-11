@@ -113,6 +113,7 @@ def modview_layout_double_stranded(modview: ModView) -> go.Figure:
     fig.update_layout(
         plot_bgcolor="rgba(0, 0, 0, 0)",
         paper_bgcolor="rgba(0, 0, 0, 0)",
+        modebar_remove=["select", "autoScale"]
     )
 
     return fig

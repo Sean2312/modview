@@ -74,6 +74,7 @@ def modview_layout_single_stranded(modview: ModView):
     fig.update_layout(
         plot_bgcolor="rgba(0, 0, 0, 0)",
         paper_bgcolor="rgba(0, 0, 0, 0)",
+        modebar_remove=["select", "autoScale", "lasso2d"]
     )
 
     return fig
