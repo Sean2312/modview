@@ -21,7 +21,7 @@ def add_traces_single_stranded(fig: go.Figure, modview: ModView) -> go.Figure:
                 color=bar_colors,
                 line=dict(width=0)
             ),
-            name=f"{bedfile.name} modification frequency",
+            #name=f"{bedfile.name} modification frequency",
             width=1,
             showlegend=False,
             hovertemplate=
@@ -57,11 +57,20 @@ def add_traces_single_stranded(fig: go.Figure, modview: ModView) -> go.Figure:
             showgrid=True,
             gridwidth=1,
             gridcolor='rgba(128,128,128,0.1)',
+            showspikes=False,
             row=row, col=1
         )
         
         fig.update_layout(
-            barcornerradius="15"
+            barcornerradius="15",
+            hovermode="x unified",
+            hoverdistance=5,
+            hoverlabel=dict(
+                namelength=-1,
+                bgcolor="white",
+                font_size=16
+            )
         )
+
 
     return fig

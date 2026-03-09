@@ -9,14 +9,23 @@ def modview_layout_single_stranded(modview: ModView):
     target_row = total_rows
     sequence_row = total_rows - 1
 
-    row_heigths = [0.70 for _ in modview.bed_files]
-    row_heigths.extend([0.08, 0.08])
+    #row_heigths = [0.70 for _ in modview.bed_files]
+    #row_heigths.extend([0.08, 0.08])
+
+    gene_row_height = 0.02
+    sequence_row_height = 0.02
+    remaining_height = 1.0 - (gene_row_height + sequence_row_height)
+
+    track_height = remaining_height / len(modview.bed_files)
+
+    row_heights = [track_height] * len(modview.bed_files)
+    row_heights.extend([sequence_row_height, gene_row_height])
 
     fig = make_subplots(
         rows=total_rows,
         cols=1,
         shared_xaxes=True,
-        row_heights=row_heigths,
+        row_heights=row_heights,
         vertical_spacing=0.03
     )
 

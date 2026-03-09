@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 from modview.data_structures import BedFile, ModView
-from modview.config import ModkitConfig, GencodeConfig
+from modview.config import ModkitConfig, GencodeConfig, SpreadsheetConfig, SpreadsheetTranscriptomeConfig
 from modview.helper import _merge_overlapping_intervals
 
 class ModPipeline: 
@@ -17,6 +17,7 @@ class ModPipeline:
         self.filter_mode = str
         self.fasta: Optional[pysam.FastaFile] = None
         self.target_sequence: Optional[str] = None
+        self.alignment_mode: Optional[str] = None
 
     def load_bed_files(
             self,
@@ -87,7 +88,7 @@ class ModPipeline:
                 has_header=False,
                 comment_prefix="#",
                 new_columns=ModkitConfig.MODKIT_COLS
-            ).select(ModkitConfig.ESSENTIAL_COLS)
+            )
 
             bedfile = BedFile(
                 name=path.stem,
@@ -173,7 +174,7 @@ class ModPipeline:
             raise ValueError(f"FASTA file not foung: {path}")
         if not path.is_file():
             raise ValueError(f"Path exists but is not a file: {path}")
-        if path.suffix.lower() not in [".fa", ".fasta", ".fas"]:
+        if path.suffix.lower() not in [".fa", ".fasta", ".fas", ".gz"]:
             raise ValueError(f"Invalid FASTA format: {path.suffix}")
         
         fai_path = path.with_suffix(path.suffix + ".fai")
@@ -665,3 +666,227 @@ class ModPipeline:
             f"Summary: {len(bedfile_objects)}/{total_files} files loaded "
             f"across {len(files_by_condition)} conditions"
         )
+
+    #! UINFECTED VS INFECTED SIDE PROJECT
+    def load_spreadsheet(
+            self,
+            path: str | Path,
+            separator: str = "\t"
+    ) -> "ModPipeline":
+        
+        path = Path(path)
+
+        if not path.exists():
+            raise ValueError(f"Spreadsheet file not foung: {path}")
+        if not path.is_file():
+            raise ValueError(f"Path exists but is not a file: {path}")
+
+
+
+        try: 
+            if "transcript" in path.name:
+                df = pl.scan_csv(
+                    path,
+                    separator=separator,
+                    has_header=True,
+                    new_columns=SpreadsheetTranscriptomeConfig.SPREADSHEET_TRANSCRIPTOME_COLS
+                ).select(SpreadsheetTranscriptomeConfig.ESSENTIAL_COLS)
+
+                bedfile = BedFile(
+                    name=path.stem,
+                    condition=None,
+                    dataframe=df
+                )
+
+                print(f"Spreadsheet loaded: {path.name}")
+                self.samples = {path.name : bedfile}
+            else:
+                df = pl.scan_csv(
+                    path,
+                    separator=separator,
+                    has_header=True,
+                    new_columns=SpreadsheetConfig.SPREADSHEET_COLS
+                ).select(SpreadsheetConfig.ESSENTIAL_COLS)
+
+                bedfile = BedFile(
+                    name=path.stem,
+                    condition=None,
+                    dataframe=df
+                )
+
+                print(f"Spreadsheet loaded: {path.name}")
+                self.samples = {path.name : bedfile}
+
+            id_value = df.select("id").first().collect().item()
+            
+            if id_value.startswith("ENST"):
+                self.alignment_mode = "transcriptome"
+            else: 
+                self.alignment_mode = "genome"
+        
+            return self
+
+        except Exception as e:
+            raise ValueError(f"Error reading spreadsheet: {e}")
+        
+    def filter_spreadsheet(
+            self,
+            padj: float = 0.05
+    ) -> "ModPipeline":
+        if not self.samples:
+            raise ValueError(f"No samples loaded")
+        
+        for spreadsheet in self.samples.values():
+            cols = spreadsheet.dataframe.columns
+            if "padj" not in cols:
+                raise ValueError(f"No padj value found. Are you sure you want to work with spreadsheets?")
+            
+        if padj <= 0:
+            raise ValueError(f"Padj needs to be larger than 0: {padj}")
+
+        try:
+            for spreadsheet in self.samples.values():
+                spreadsheet.dataframe = spreadsheet.dataframe.filter(
+                    pl.col("padj") < padj
+                )
+            
+            print(f"Filtered spreadsheet for padj < {padj}")
+
+            return self
+        
+        except Exception as e:
+            raise ValueError(f"Error filtering spreadsheet: {e}")
+        
+
+    def which_genes_significant_in_spreadsheet(self):
+        if self.filter_mode is None:
+            raise ValueError("Significant genes can only be extracted before adding a target")
+        
+        try:
+            self.reference = self.reference.filter(
+                pl.col("Feature_Type") == "gene"
+            )
+
+            for name, spreadsheet in self.samples.items():
+                mapped = (
+                    spreadsheet.dataframe
+                    .join_where(
+                        self.reference,
+                        [
+                            pl.col("Chromosome") == pl.col("Chromosome_right"),
+                            pl.col("Start") >= pl.col("Start_right"),
+                            pl.col("End") < pl.col("End_right"),
+                            pl.col("Strand") == pl.col("Strand_right")
+                        ]
+                    )
+                    .collect()
+                )
+
+                if mapped.is_empty():
+                    raise ValueError(
+                        f"No position of spreadsheet ({name}) could be mapped to a reference gene"
+                    )
+
+                gene_dict = (
+                    mapped
+                    .with_columns(
+                        pl.col("Additional_Key_Value_Pairs")
+                        .str.extract(r'gene_name "([^"]+)"', 1)
+                        .alias("gene_name")
+                    )
+                    .group_by("gene_name")
+                    .count()
+                    .sort("count", descending=True)
+                )
+
+                gene_dict = dict(
+                    zip(gene_dict["gene_name"], gene_dict["count"])
+                )
+            
+                return gene_dict
+                
+        except Exception as e:
+            raise ValueError(f"Error mapping spreadsheet positions to reference: {e}")
+
+    def add_target_transcriptome(self, transcript_id: str):
+
+        if len(transcript_id.strip()) == 0:
+            raise ValueError("Transcript ID cannot be empty")
+            
+        self.filter_mode = "transcript"
+        pattern = f'transcript_id "{transcript_id}"'
+        self.reference = self.reference.filter(
+            (pl.col("Feature_Type") == "transcript") &
+            (pl.col("Additional_Key_Value_Pairs").str.contains(pattern))
+        )
+
+        try:
+            for spreadsheet in self.samples.values():
+                spreadsheet.dataframe = spreadsheet.dataframe.filter(
+                    pl.col("id").str.contains(transcript_id)
+                )
+            
+            self._fetch_fasta_trascriptome(transcript_id)
+
+            return self
+        
+        except Exception as e:
+            raise ValueError(f"Error adding target to transcriptome: {e}")
+    
+    def _fetch_fasta_trascriptome(
+            self,
+            transcript_id: str,
+    ) -> None:
+
+        if self.fasta is None:
+            raise ValueError("No FASTA file loaded. Call load_fasta() first.")
+
+        try:
+            for ref in self.fasta.references:
+                if ref.startswith(transcript_id + "|"):
+                    seq = self.fasta.fetch(ref)
+                    self.target_sequence = seq
+                    self.fasta.close()
+
+            print(f"Fechted sequence from FASTA file. Sequence length: {len(seq)}")
+        except Exception as e:
+            raise ValueError(f"Error fetching FASTA sequence: {e}")
+        
+    def create_modview(self) -> "ModView":
+        reference_collected = self.reference.collect()
+        if reference_collected.is_empty():
+            raise ValueError("Reference is empty after filtering")
+        
+        for spreadsheet in self.samples.values():
+            spreadsheet.dataframe = spreadsheet.dataframe.collect()
+        
+        pattern = r'transcript_id "([^"]+)"'
+
+        name = (
+            reference_collected["Additional_Key_Value_Pairs"]
+            .str.extract(pattern)
+            .item(0)
+        )
+  
+        chromosome = reference_collected.select("Chromosome").item()
+        start = reference_collected.select("Start").item()
+        end = reference_collected.select("End").item()
+        strand = reference_collected.select("Strand").item()
+        exons = [(0, end - start)]
+
+        sequence = self.target_sequence
+
+        modview = ModView(
+            chromosome=chromosome,
+            gene_name=name,
+            gene_start=0,
+            gene_end=len(self.target_sequence),
+            strand=strand,
+            exons=exons,
+            exons_forward=None,
+            exons_reverse=None,
+            sequence=sequence,
+            bed_files=self.samples.values()
+        )
+
+        return modview

@@ -114,8 +114,10 @@ def add_traces_double_stranded(fig: go.Figure, modview: ModView) -> go.Figure:
     )
             
     fig.update_layout(
-            barcornerradius="15"
-        )
+        barcornerradius="15",
+        hovermode="x unified",
+        hoverdistance=50
+    )
 
     
     return fig

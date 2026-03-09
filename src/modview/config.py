@@ -22,6 +22,37 @@ class GencodeConfig:
             "End", "Strand", "Additional_Key_Value_Pairs"
         ]
 
+class SpreadsheetConfig:
+      SPREADSHEET_COLS: list[str] = [
+            "mod_freq_diff", "pvalue", "id",
+            "mod_freq_Infected", "mod_freq_Uninfected", 
+            "positions", "Chromosome", "Start", "End", 
+            "Strand", "mod_type", "padj", "neg_log_p"      
+      ]
+
+      ESSENTIAL_COLS: list[str] = [
+            "mod_freq_diff", "pvalue", "id",
+            "mod_freq_Infected", "mod_freq_Uninfected", 
+            "positions", "Chromosome", "Start", "End", 
+            "Strand", "mod_type", "padj", "neg_log_p" 
+      ]
+
+class SpreadsheetTranscriptomeConfig:
+      SPREADSHEET_TRANSCRIPTOME_COLS: list[str] = [
+            "mod_freq_diff", "pvalue", "id",
+            "mod_freq_Infected", "mod_freq_Uninfected", 
+            "Chromosome", "Start", "End", 
+            "Strand", "mod_type", "positions", "padj", "neg_log_p"      
+      ]
+
+      ESSENTIAL_COLS: list[str] = [
+            "mod_freq_diff", "pvalue", "id",
+            "mod_freq_Infected", "mod_freq_Uninfected", 
+            "Chromosome", "Start", "End", 
+            "Strand", "mod_type","positions", "padj", "neg_log_p" 
+      ]
+
+
 MODIFICATION_COLORS = {
     "a": ["m6A", "#003f5c"],
     "69426": ["Am", "#58508d"],
@@ -33,6 +64,17 @@ MODIFICATION_COLORS = {
     "m": ["m5C", "#ffa600"]
 }
 
+MODIFICATION_TYPES = {
+    "m6A": "#003f5c",
+    "Am": "#58508d",
+    "Ino": "#8a508f",
+    "pseU": "#bc5090",
+    "Um": "#de5a79",
+    "Gm": "#ff6361",
+    "Cm": "#ff8531",
+    "m5C": "#ffa600"
+}
+
 NUCLEOTIDE_COLORS = {
     "A" : "green",
     "T" : "red",
@@ -40,4 +82,4 @@ NUCLEOTIDE_COLORS = {
     "G" : "orange"
 }
 
-WINDOW_SIZE = 400
+WINDOW_SIZE = 10000
