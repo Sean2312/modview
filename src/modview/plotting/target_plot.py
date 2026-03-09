@@ -1,7 +1,8 @@
-from modview.REFACTORING.plotting.base_plot import BasePlot
 import plotly.graph_objects as go
+
+from modview.plotting.base_plot import BasePlot
 from plotly.subplots import make_subplots
-from modview.REFACTORING.config.bedmethyl import ModkitBedMethyl
+from modview.config.bedmethyl import ModkitBedMethyl
 
 class TargetPlot(BasePlot):
     def _init_subplots(self) -> go.Figure:

@@ -1,5 +1,6 @@
 import polars as pl
-from modview.REFACTORING.core.models import BedFile
+
+from modview.core.models import BedFile
 
 class BedFilter:
     def __init__(self, min_coverage: int = None, min_modification_frequency: float = None):

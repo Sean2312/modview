@@ -1,8 +1,9 @@
+import plotly.graph_objects as go
+
 from abc import ABC, abstractmethod
 from typing import Optional
-import plotly.graph_objects as go
-from modview.REFACTORING.core.models import ModView, BedFile, Exon
-from modview.REFACTORING.config.view import View
+from modview.core.models import ModView, BedFile, Exon
+from modview.config.view import View
 
 class BasePlot(ABC):
     TARGET_COLOR = "#2C3E50"

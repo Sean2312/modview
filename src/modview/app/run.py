@@ -1,6 +1,7 @@
-from modview.REFACTORING.app.app import app
-from modview.REFACTORING.app.layout import create_layout
-import modview.REFACTORING.app.callbacks
+import modview.app.callbacks
+
+from modview.app.app import app
+from modview.app.layout import create_layout
 
 app.layout = create_layout()
 

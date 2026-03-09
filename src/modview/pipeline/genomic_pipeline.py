@@ -1,18 +1,18 @@
-from pathlib import Path
-from typing import Optional
 import polars as pl
 import plotly.graph_objects as go
 
-from modview.REFACTORING.core.models import Region
-from modview.REFACTORING.core.base_reader import BaseReader
-from modview.REFACTORING.readers.bed_reader import BedReader
-from modview.REFACTORING.analysis.filters import BedFilter
-from modview.REFACTORING.reference.gencode_genome import GencodeGenomeReference
-from modview.REFACTORING.readers.fasta_reader_genome import FastaReaderGenome
-from modview.REFACTORING.mappers.genomic_mapper import GenomicMapper
-from modview.REFACTORING.core.models import ModView
-from modview.REFACTORING.plotting.region_plot import RegionPlot
-from modview.REFACTORING.plotting.target_plot import TargetPlot 
+from pathlib import Path
+from typing import Optional
+from modview.core.models import Region
+from modview.readers.base_reader import BaseReader
+from modview.readers.bed_reader import BedReader
+from modview.analysis.filters import BedFilter
+from modview.reference.gencode_genome import GencodeGenomeReference
+from modview.readers.fasta_reader_genome import FastaReaderGenome
+from modview.mappers.genomic_mapper import GenomicMapper
+from modview.core.models import ModView
+from modview.plotting.region_plot import RegionPlot
+from modview.plotting.target_plot import TargetPlot 
 
 class GenomicPipeline: 
     def __init__(self):

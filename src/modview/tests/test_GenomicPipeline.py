@@ -1,4 +1,4 @@
-from modview.REFACTORING.pipeline.genomic_pipeline import GenomicPipeline
+from modview.pipeline.genomic_pipeline import GenomicPipeline
 
 
 hek_a = "/Users/lennartbraun/Master/modview/tests/data/HEK_A_genome.bed"

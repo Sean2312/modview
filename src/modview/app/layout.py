@@ -1,8 +1,5 @@
 from dash import html, dcc
-from modview.REFACTORING.app.app import app
-from modview.REFACTORING.app.state import fig, modview, mapped
-from modview.REFACTORING.plotting.target_plot import TargetPlot
-from modview.REFACTORING.plotting.region_plot import RegionPlot
+from modview.app.state import fig, modview
 
 def create_layout():
     return html.Div(

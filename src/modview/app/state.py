@@ -1,7 +1,7 @@
-from modview.REFACTORING.pipeline.genomic_pipeline import GenomicPipeline
-from modview.REFACTORING.readers.bed_reader import BedReader
-from modview.REFACTORING.core.models import ModView, FilterMode
 import plotly.graph_objects as go
+
+from modview.pipeline.genomic_pipeline import GenomicPipeline
+from modview.readers.bed_reader import BedReader
 
 CONFIG = {
     "files": {

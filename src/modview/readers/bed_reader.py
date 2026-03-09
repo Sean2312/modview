@@ -1,9 +1,10 @@
 import polars as pl
+
 from pathlib import Path
 from dataclasses import dataclass
-from modview.REFACTORING.core.base_reader import BaseReader
-from modview.REFACTORING.config.bedmethyl import ModkitBedMethyl
-from modview.REFACTORING.core.models import BedFile
+from modview.readers.base_reader import BaseReader
+from modview.config.bedmethyl import ModkitBedMethyl
+from modview.core.models import BedFile
 
 @dataclass
 class BedReader(BaseReader):

@@ -1,8 +1,9 @@
-from pathlib import Path
 import polars as pl
-from modview.REFACTORING.config.gencode_reference import GencodeReference
-from modview.REFACTORING.core.models import Region, Target, FilterMode, Exon
+
+from pathlib import Path
 from typing import Optional
+from modview.config.gencode_reference import GencodeReference
+from modview.core.models import Region, Target, FilterMode, Exon
 
 class GencodeGenomeReference:
     def __init__(self, path: Path | str, sep: str = "\t"):

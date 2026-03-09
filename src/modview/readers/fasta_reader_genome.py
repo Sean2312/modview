@@ -1,8 +1,9 @@
+import pysam
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
-from modview.REFACTORING.core.models import Region, Target, FilterMode
-import pysam
+from modview.core.models import Region
 
 @dataclass
 class FastaReaderGenome:

@@ -1,8 +1,8 @@
 import plotly.graph_objects as go
+
 from dash import callback, Input, Output, State, no_update
-from modview.REFACTORING.app.app import app
-from modview.REFACTORING.app.state import fig, modview, mapped
-from modview.REFACTORING.config.view import View
+from modview.config.view import View
+from modview.app.state import modview, mapped
 
 # Button -> update store
 @callback(

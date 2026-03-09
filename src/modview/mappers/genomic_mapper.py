@@ -1,8 +1,8 @@
-import polars as pl 
-from dataclasses import dataclass
+import polars as pl
 
-from modview.REFACTORING.core.models import BedFile
-from modview.REFACTORING.reference.gencode_genome import GencodeGenomeReference
+from dataclasses import dataclass
+from modview.core.models import BedFile
+from modview.reference.gencode_genome import GencodeGenomeReference
 
 @dataclass
 class GenomicMapper:
