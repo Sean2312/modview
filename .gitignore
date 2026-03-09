@@ -12,3 +12,5 @@ data/
 # Virtuelle Umgebungen
 .venv/
 venv/
+
+.DS_Store
