@@ -104,7 +104,11 @@ class BasePlot(ABC):
 
 
     def _apply_layout(self) -> None:
+        n = self._n_files()
+        height = max(600, n * 150 + 100)  # scale with number of tracks
+    
         self.fig.update_layout(
+            height=height,
             plot_bgcolor=self.BACKGROUND_COLOR,
             paper_bgcolor=self.BACKGROUND_COLOR,
             modebar_remove=["select", "autoscale", "lasso2d"]

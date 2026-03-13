@@ -44,12 +44,5 @@ class GenomicMapper:
         if not mapped_files:
             raise ValueError("No sample successfully mapped to target")
 
-        # !Test 
-        for i, bedfile in enumerate(mapped_files):
-            bedfile.dataframe.write_csv(
-                f"/Users/lennartbraun/Master/modview/src/modview/REFACTORING/tests/sampled{i}_mapped.csv",
-                include_header=True,
-            )
-
         return mapped_files
     

@@ -1,7 +1,6 @@
 from dash import html, dcc
-from modview.app.state import fig, modview
 
-def create_layout():
+def create_layout(fig, modview):
     return html.Div(
         style={"width": "95vw", "height": "100vh", "margin": "auto"},
         children=[
@@ -14,7 +13,7 @@ def create_layout():
                 f"{modview.chromosome}:{modview.start}-{modview.end}",
                 style={"color": "#2c3e50", "fontFamily": "Arial, sans-serif"}
             ),
-            _range_controls(),
+            _range_controls(modview),
             html.Div(id="error-message", style={
                 "display": "flex", "justifyContent": "center",
                 "color": "red", "fontFamily": "Arial, sans-serif",
@@ -23,7 +22,8 @@ def create_layout():
             dcc.Graph(
                 id="modview-graph",
                 figure=fig,
-                clear_on_unhover=True
+                clear_on_unhover=True,
+                style={"height": "100vh"}
             ),
             dcc.Store(
                 id="range-store",
@@ -32,7 +32,7 @@ def create_layout():
         ]
     )
 
-def _range_controls():
+def _range_controls(modview):
     return html.Div(
         style={"display": "flex", "justifyContent": "center",
                "gap": "10px", "marginBottom": "20px"},
@@ -44,8 +44,11 @@ def _range_controls():
                     "Apply", id="apply-button", n_clicks=0,
                     style={
                         "color": "white", "fontFamily": "Arial, sans-serif",
-                        "font-weight": "bold", "background-color": "#2c3e50",
-                        "border-radius": "30px"}
+                        "fontWeight": "bold", "backgroundColor": "#2c3e50",
+                        "borderRadius": "30px", "height": "36px",
+                        "padding": "0 20px", "border": "none",
+                        "fontSize": "14px", "cursor": "pointer"
+                    }
                 ),
                 style={"display": "flex", "alignItems": "center", "gap": "6px"}
             )
@@ -54,12 +57,14 @@ def _range_controls():
 
 def _labeled_input(label: str, input_id: str, value: int):
     return html.Div(
-        style={"display": "flex", "alignItems": "center","gap": "6px"},
+        style={"display": "flex", "alignItems": "center", "gap": "6px"},
         children=[
             html.Label(label, htmlFor=input_id,
-                       style={"color": "#2c3e50", "fontFamily": "Arial, sans-serif", 
-                              "font-weight": "bold"}),
+                       style={"color": "#2c3e50", "fontFamily": "Arial, sans-serif",
+                              "fontWeight": "bold"}),
             dcc.Input(id=input_id, type="number", value=value,
-                      style={"width": "120px"})
+                      style={"width": "200px", "height": "36px", 
+                             "padding": "0 8px", "fontSize": "14px",
+                             "MozAppearance": "textfield"})
         ]
     )
