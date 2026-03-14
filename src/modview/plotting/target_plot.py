@@ -64,8 +64,6 @@ class TargetPlot(BasePlot):
     def _style_axes(self) -> None:
         self.fig.update_xaxes(
             range=[self.modview.start, self.modview.end],
-            title_text=f"<b>{self.modview.name} ({self.modview.strand})<b>",
-            title_font=dict(size=16),
             showgrid=False,
             row=self._target_row, col=1
         )

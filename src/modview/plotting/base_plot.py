@@ -11,7 +11,7 @@ class BasePlot(ABC):
     BACKGROUND_COLOR = "rgba(0, 0, 0, 0)"
     VERTICAL_SPACING = 0.03
     TARGET_ROW_HEIGHT = 0.02
-    SEQUENCE_ROW_HEIGHT = 0.03
+    SEQUENCE_ROW_HEIGHT = 0.06
 
     def __init__(self, modview: ModView, mapped: list[BedFile]):
         self.modview = modview
@@ -38,7 +38,6 @@ class BasePlot(ABC):
     
     @abstractmethod
     def _style_axes(self) -> None: ...
-
 
     def _draw_target_body(self, row: int) -> None:
         self.fig.add_shape(
@@ -102,13 +101,13 @@ class BasePlot(ABC):
             row=sequence_row, col=1
         )
 
-
     def _apply_layout(self) -> None:
         n = self._n_files()
-        height = max(600, n * 150 + 100)  # scale with number of tracks
-    
+        height = max(600, n * 200 + 150)
+
         self.fig.update_layout(
             height=height,
+            margin=dict(t=40, r=80, b=40, l=120),
             plot_bgcolor=self.BACKGROUND_COLOR,
             paper_bgcolor=self.BACKGROUND_COLOR,
             modebar_remove=["select", "autoscale", "lasso2d"]
@@ -116,6 +115,5 @@ class BasePlot(ABC):
 
     def _n_files(self) -> int:
         return len(self.mapped)
-    
 
     

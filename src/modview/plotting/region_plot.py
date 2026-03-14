@@ -114,8 +114,6 @@ class RegionPlot(BasePlot):
         )
         self.fig.update_xaxes(
             range=[self.modview.start, self.modview.end],
-            title_text=f"<b>{self.modview.chromosome}:{self.modview.start}-{self.modview.end}<b>",
-            title_font=dict(size=16),
             showgrid=False,
             row=self._target_row_reverse, col=1
         )
@@ -144,7 +142,7 @@ class RegionPlot(BasePlot):
                 row=row, col=1
             )
             self.fig.update_yaxes(
-                title_text=f"<b>{bedfile.name}<b>", title_font=(dict(size=15)),
+                title_text=f"<b>{bedfile.name}<b>", title_font=(dict(size=11)),
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128, 128, 128, 0.15)",
                 zeroline=True,
