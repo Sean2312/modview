@@ -8,7 +8,8 @@ from modview.config.view import View
 class BasePlot(ABC):
     TARGET_COLOR = "#2C3E50"
     EXON_COLOR = "#007FFF"
-    BACKGROUND_COLOR = "rgba(0, 0, 0, 0)"
+    #BACKGROUND_COLOR = "rgba(0, 0, 0, 0.02)"
+    BACKGROUND_COLOR = "#f7f8fa"
     VERTICAL_SPACING = 0.03
     TARGET_ROW_HEIGHT = 0.02
     SEQUENCE_ROW_HEIGHT = 0.06
@@ -108,7 +109,7 @@ class BasePlot(ABC):
         self.fig.update_layout(
             height=height,
             margin=dict(t=40, r=80, b=40, l=120),
-            plot_bgcolor=self.BACKGROUND_COLOR,
+            plot_bgcolor="white",
             paper_bgcolor=self.BACKGROUND_COLOR,
             modebar_remove=["select", "autoscale", "lasso2d"]
         )

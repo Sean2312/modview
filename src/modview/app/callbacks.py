@@ -131,9 +131,10 @@ def register_callbacks(app, modview, mapped):
     # Reset Button -> update graph (axis + sequence)
     @app.callback(
         Output("range-store", "data", allow_duplicate=True),
+        Output("error-message", "children", allow_duplicate=True),
         Input("reset-button", "n_clicks"),
         prevent_initial_call = True
     )
 
     def reset(reset):
-        return{"start": modview.start, "end": modview.end}
+        return{"start": modview.start, "end": modview.end}, ""

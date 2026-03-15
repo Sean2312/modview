@@ -3,6 +3,7 @@ import plotly.graph_objects as go
 from modview.plotting.base_plot import BasePlot
 from plotly.subplots import make_subplots
 from modview.config.bedmethyl import ModkitBedMethyl
+from modview.config.view import View
 
 class TargetPlot(BasePlot):
     def _init_subplots(self) -> go.Figure:
@@ -62,6 +63,14 @@ class TargetPlot(BasePlot):
             ), row=row, col=1)
 
     def _style_axes(self) -> None:
+        condition_colors = {}
+        color_index = 0
+
+        for bedfile in self.mapped:
+            if bedfile.condition not in condition_colors:
+                condition_colors[bedfile.condition] = View.CONDITION_COLORS[color_index % len(View.CONDITION_COLORS)]
+                color_index += 1
+
         self.fig.update_xaxes(
             range=[self.modview.start, self.modview.end],
             showgrid=False,
@@ -75,6 +84,7 @@ class TargetPlot(BasePlot):
 
         for i, bedfile in enumerate(self.mapped):
             row = i + 1
+            name_truncated = bedfile.name[:14] + "..." if len(bedfile.name) > 14 else bedfile.name 
             self.fig.update_xaxes(
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128, 128, 128, 0.1)",
@@ -82,7 +92,7 @@ class TargetPlot(BasePlot):
                 row=row, col=1
             )
             self.fig.update_yaxes(
-                title_text=f"<b>{bedfile.name}<b>", title_font=(dict(size=11)),
+                title_text=f'<span style="color:{condition_colors[bedfile.condition]}">▌</span> <b>{name_truncated}<b>', title_font=(dict(size=11)),
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128, 128, 128, 0.15)",
                 zeroline=True,
