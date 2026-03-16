@@ -1,0 +1,76 @@
+/* First hide ALL buttons */
+.modebar-btn {
+    display: none !important;
+    color: #7f8c8d !important;
+    border-radius: 20px !important;
+    padding: 4px 6px !important;
+    transition: all 0.15s ease !important;
+}
+
+/* Then show only the ones you want */
+.modebar-btn[data-title="Zoom"],
+.modebar-btn[data-title="Pan"],
+.modebar-btn[data-title="Zoom in"],
+.modebar-btn[data-title="Zoom out"] {
+    display: inline-block !important;
+}
+
+.modebar-btn {
+    display: none !important;
+}
+
+/* Container styling to match pill */
+.modebar {
+    top: 8px !important;
+    right: 12px !important;
+}
+
+.modebar-group {
+    background: #ffffff !important;
+    border: 1.5px solid #dde1e7 !important;
+    border-radius: 40px !important;
+    box-shadow: 0 2px 8px rgba(44,62,80,0.07) !important;
+    padding: 4px 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+}
+
+/* Hide empty modebar groups */
+.modebar-group:empty {
+    display: none !important;
+}
+
+/* Button styling */
+.modebar-btn {
+    color: #7f8c8d !important;
+    border-radius: 20px !important;
+    padding: 4px 6px !important;
+    transition: all 0.15s ease !important;
+}
+
+.modebar-btn:hover {
+    background: #f0f2f4 !important;
+    color: #2c3e50 !important;
+}
+
+.modebar-btn:hover path {
+        fill: #2c3e50 !important;
+}
+
+/* Active state (when zoom/pan mode is selected) */
+.modebar-btn.active {
+    color: #ffffff !important;
+    background: #2c3e50 !important;
+}
+
+.modebar-btn.active path {
+    fill: #ffffff !important;
+}
+
+/* svg icon size */
+.modebar-btn path {
+    width: 16px !important;
+    height: 16px !important;
+    fill: #7f8c8d !important;
+}

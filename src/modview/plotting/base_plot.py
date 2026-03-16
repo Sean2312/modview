@@ -96,6 +96,11 @@ class BasePlot(ABC):
                 showlegend=False, name="__sequence__",
             ), row=sequence_row, col=1)
         
+        self.fig.update_xaxes(
+            minallowed=self.modview.start,
+            maxallowed=self.modview.end,
+        )
+
         self.fig.update_yaxes(
             range=[-1, 1], fixedrange=True,
             visible=False,
@@ -111,7 +116,7 @@ class BasePlot(ABC):
             margin=dict(t=40, r=80, b=40, l=120),
             plot_bgcolor="white",
             paper_bgcolor=self.BACKGROUND_COLOR,
-            modebar_remove=["select", "autoscale", "lasso2d"]
+            modebar_remove=["select", "autoscale", "lasso2d", "resetScale2d", "toImage"]
         )
 
     def _n_files(self) -> int:

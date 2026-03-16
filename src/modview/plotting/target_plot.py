@@ -73,6 +73,8 @@ class TargetPlot(BasePlot):
 
         self.fig.update_xaxes(
             range=[self.modview.start, self.modview.end],
+            minallowed=self.modview.start,
+            maxallowed=self.modview.end,
             showgrid=False,
             row=self._target_row, col=1
         )
@@ -86,6 +88,8 @@ class TargetPlot(BasePlot):
             row = i + 1
             name_truncated = bedfile.name[:14] + "..." if len(bedfile.name) > 14 else bedfile.name 
             self.fig.update_xaxes(
+                minallowed=self.modview.start,
+                maxallowed=self.modview.end,
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128, 128, 128, 0.1)",
                 showspikes=False,

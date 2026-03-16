@@ -55,7 +55,7 @@ def register_callbacks(app, modview, mapped):
             return {"start": modview.start, "end": modview.end}, ""
         else:
             return no_update, no_update
-
+        
         return {"start": start, "end": end}, ""
 
     # Store -> update graph (axis + sequence)
