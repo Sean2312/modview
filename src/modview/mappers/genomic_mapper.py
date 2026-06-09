@@ -16,7 +16,7 @@ class GenomicMapper:
         for name, bedfile in samples.items():
             try:
                 mapped = (
-                    bedfile.dataframe
+                    bedfile.dataframe.lazy()
                     .join_where(
                         reference.reference,
                         [

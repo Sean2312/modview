@@ -3,6 +3,34 @@ from pathlib import Path
 from typing import Any
 
 class BaseReader(ABC):
+    @staticmethod
+    def detect_filetype(files_by_condition: dict[str, list[str | Path]]) -> str:
+        suffixes = set()
+        for files in files_by_condition.values():
+            for file in files:
+                path = Path(file)
+
+                suffix = path.suffix.lower()
+
+                if suffix == ".bai":
+                    suffix = ".bam"
+
+                if suffix not in {".bed", ".bam"}:
+                    raise ValueError(
+                        f"Unsupported file type: {path}"
+                    )
+                suffixes.add(suffix)
+
+        if not suffixes:
+            raise ValueError("No files provided")
+
+        if len(suffixes) > 1:
+            raise ValueError(
+                f"Mixed file types: "
+                f"{', '.join(sorted(suffixes))}"
+            )
+
+        return suffixes.pop()
     
     def load(self, files_by_condition: dict[str, list[str | Path]], sep: str = "\t") -> dict[str, Any]:
         if not files_by_condition:

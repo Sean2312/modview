@@ -1,8 +1,9 @@
 import polars as pl
-
+import pysam
 from typing import Optional
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 
 @dataclass
 class BedFile:
@@ -15,12 +16,18 @@ class BedFile:
             raise ValueError(f"Sample {self.name} has no dataframe")
         if self.dataframe.is_empty():
             raise ValueError(f"Sample {self.name} has an empty dataframe")
-       
+        
 @dataclass
 class BamFile: 
     name: str
-    dataframe: pl.DataFrame
-
+    file: Path 
+    bam: pysam.AlignmentFile
+    condition: str = None
+    all_reads: list = None
+    reads: list = None
+    dataframe: pl.DataFrame = None
+    coverage: list[int] = None
+                    
 @dataclass
 class Exon: 
     start: int 

@@ -30,7 +30,7 @@ class TargetPlot(BasePlot):
     
     def _draw_modification_tracks(self) -> None:
         for i, bedfile in enumerate(self.mapped):
-            df = bedfile.dataframe
+            df = bedfile.dataframe.sort("Percent_Modified", descending=True)
             row = i + 1
 
             x = df["Start"].to_list()

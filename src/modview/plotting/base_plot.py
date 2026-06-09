@@ -116,7 +116,8 @@ class BasePlot(ABC):
             margin=dict(t=40, r=80, b=40, l=120),
             plot_bgcolor="white",
             paper_bgcolor=self.BACKGROUND_COLOR,
-            modebar_remove=["select", "autoscale", "lasso2d", "resetScale2d", "toImage"]
+            modebar_remove=["select", "autoscale", "lasso2d", "resetScale2d", "toImage"],
+            barmode="overlay" #! This is neede for multiple modification display
         )
 
     def _n_files(self) -> int:
