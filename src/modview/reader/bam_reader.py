@@ -1,17 +1,15 @@
-from dataclasses import dataclass
-from pathlib import Path
 import pysam
-from modview.readers.base_reader import BaseReader
+from pathlib import Path
+from dataclasses import dataclass
 from modview.core.models import BamFile
+from modview.reader.base_reader import BaseReader
 
 @dataclass
 class BamReader(BaseReader):
 
-    @property
     def valid_extensions(self) -> list[str]:
         return [".bam"]
     
-    #TODO: Could be added to BaseReader since its redundant code
     def _validate_file(
         self,
         path: str | Path
@@ -20,7 +18,7 @@ class BamReader(BaseReader):
             return False, "File does not exist"
         if not path.is_file():
             return False, "Path is not a file"
-        if path.suffix.lower() not in self.valid_extensions:
+        if path.suffix.lower() not in self.valid_extensions():
             return False, f"Invalid extension {path.suffix}"
         return True, ""
     
@@ -30,6 +28,7 @@ class BamReader(BaseReader):
         condition: str, 
         sep: str 
     ) -> dict[str, bool | str]:
+        
         _ = sep # Unused
         is_valid, error = self._validate_file(path)
         if not is_valid:

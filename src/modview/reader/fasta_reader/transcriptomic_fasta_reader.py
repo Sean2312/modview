@@ -1,16 +1,16 @@
 import pysam
-
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 from modview.core.models import Region
 
 @dataclass
-class FastaReaderGenome:
+class TranscriptomicFastaReader:
 
     def __init__(self, path: Path | str):
         self.path = Path(path)
         self._fasta: Optional[pysam.FastaFile] = None
+        self._transcript_index: dict = {}
         self._validate()
         self._load()
     
@@ -21,7 +21,7 @@ class FastaReaderGenome:
             raise ValueError(f"Path is not a file: {self.path}")
         if self.path.suffix not in [".fa"]:
             raise ValueError(f"Invalid FASTA format: {self.path.suffix}")
-        
+
     def _load(self) -> None:
         fai_path = Path(str(self.path) + ".fai")
         if not fai_path.exists():
@@ -29,6 +29,10 @@ class FastaReaderGenome:
 
         try:
             self._fasta = pysam.FastaFile(str(self.path))
+            self._transcript_index = {
+                ref.split("|")[0]: ref
+                for ref in self._fasta.references
+            }
             print(f"Loaded FASTA: {self.path.name}")
         except Exception as e: 
             raise ValueError(f"Error loading FASTA {self.path}: {e}")
@@ -36,26 +40,23 @@ class FastaReaderGenome:
     def fetch(self, region: Region) -> str:
         if self._fasta is None:
             raise ValueError("No FASTA file loaded")
-        if region.chromosome not in self._fasta.references:
-            raise ValueError(f"{region.chromosome} not found in FASTA")
         
-        chrom_length = self._fasta.get_reference_length(region.chromosome)
-        if region.start < 0 or region.end < 0: 
-            raise ValueError(f"Coordinates must be non negative")
-        if region.start >= region.end:
-            raise ValueError(f"Start ({region.start}) must be less than end ({region.end})")
-        if region.end > chrom_length:
-            raise ValueError(f"End ({region.end}) exceeds chromosome length: ({chrom_length})")
+        transcript_id = region.name
+        full_header = self._transcript_index.get(transcript_id)
+
+        if full_header is None:
+            raise ValueError(f"Trancript {transcript_id} not found in FASTA")
         
-        try:
-            seq = self._fasta.fetch(region.chromosome, region.start, region.end)
-            print(f"Fetched sequence {region.chromosome}:{region.start}-{region.end} "
-                  f"(length: {len(seq)})")
+        try: 
+            seq = self._fasta.fetch(full_header)
+            print(
+                f"Fetched seuence {transcript_id}"
+                f"(length: {len(seq)})"
+            )
             return seq
-        except Exception as e: 
+        except Exception as e:
             raise ValueError(f"Error fetching FASTA sequence: {e}")
     
-    def close(self):
+    def close(self) -> None:
         if self._fasta.is_open():
             self._fasta.close()
-        

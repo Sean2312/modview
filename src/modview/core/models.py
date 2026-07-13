@@ -1,9 +1,9 @@
-import polars as pl
 import pysam
-from typing import Optional
-from dataclasses import dataclass
+import polars as pl
 from enum import Enum
 from pathlib import Path
+from typing import Optional
+from dataclasses import dataclass
 
 @dataclass
 class BedFile:
@@ -27,6 +27,8 @@ class BamFile:
     reads: list = None
     dataframe: pl.DataFrame = None
     coverage: list[int] = None
+    transcript_index: dict = None
+    full_contig: str = None
                     
 @dataclass
 class Exon: 

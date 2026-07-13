@@ -1,11 +1,10 @@
 import polars as pl
-
 from pathlib import Path
 from typing import Optional
-from modview.config.gencode_reference import GencodeReference
+from modview.config.gencode_gtf import GencodeGTF
 from modview.core.models import Region, Target, FilterMode, Exon
 
-class GencodeGenomeReference:
+class GencodeGTFReader:
     def __init__(self, path: Path | str, sep: str = "\t"):
         self.path = Path(path)
         self._validate(self.path)
@@ -24,10 +23,10 @@ class GencodeGenomeReference:
             separator=sep,
             has_header=False,
             comment_prefix="#",
-            new_columns=GencodeReference.INITIAL_COLS
-        ).select(GencodeReference.REDUCED_COLS)
+            new_columns=GencodeGTF.INITIAL_COLS
+        ).select(GencodeGTF.REDUCED_COLS)
     
-    def filter_by_gene(self, gene_name: str) -> "GencodeGenomeReference":
+    def filter_by_gene(self, gene_name: str) -> "GencodeGTFReader":
         self._target = Target(
             mode = FilterMode.GENE,
             gene_name=gene_name
@@ -38,7 +37,7 @@ class GencodeGenomeReference:
         )
         return self
     
-    def filter_by_transcript(self, transcript_id: str) -> "GencodeGenomeReference":
+    def filter_by_transcript(self, transcript_id: str) -> "GencodeGTFReader":
         self._target = Target(
             mode=FilterMode.TRANSCRIPT,
             transcript_id=transcript_id
@@ -49,7 +48,7 @@ class GencodeGenomeReference:
         )
         return self
     
-    def filter_by_position(self, chromosome: str, start: int, end: int) -> "GencodeGenomeReference":
+    def filter_by_position(self, chromosome: str, start: int, end: int) -> "GencodeGTFReader":
         self._target = Target(
             mode=FilterMode.POSITION,
             chromosome=chromosome,
@@ -59,8 +58,8 @@ class GencodeGenomeReference:
         
         self.reference = self.reference.filter(
             (pl.col("Chromosome") == chromosome) & 
-            (pl.col("Start") >= start) & 
-            (pl.col("End") <= end)
+            (pl.col("Start") <= end) & 
+            (pl.col("End") >= start)
         )
         return self
     
@@ -73,7 +72,7 @@ class GencodeGenomeReference:
         if mode == FilterMode.POSITION:
             return Region(
                 chromosome=self._target.chromosome,
-                start=self._target.start,
+                start=self._target.start - 1, # GTF (1-based, inclusive) -> BED (0-based, half-open)
                 end=self._target.end,
                 strand=None,
                 name=self._target.to_string()
@@ -94,7 +93,7 @@ class GencodeGenomeReference:
             
             return Region(
                 chromosome=row[0]["Chromosome"],
-                start=row[0]["Start"],
+                start=row[0]["Start"] - 1, # same
                 end=row[0]["End"],
                 strand=row[0]["Strand"],
                 name=self._target.gene_name if mode == FilterMode.GENE else self._target.transcript_id
@@ -114,7 +113,7 @@ class GencodeGenomeReference:
         
         exons = [
             Exon(
-                start=int(row["Start"]),
+                start=int(row["Start"] - 1), # same
                 end=int(row["End"]),
                 strand=str(row["Strand"])
             )
@@ -122,4 +121,3 @@ class GencodeGenomeReference:
         ]
         exons.sort(key=lambda exon: exon.start)
         return exons
-

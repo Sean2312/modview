@@ -1,4 +1,4 @@
-class GencodeReference:
+class GencodeGTF:
     INITIAL_COLS: list[str] = [
             "Chromosome", "Annotation_Source", "Feature_Type",
             "Start", "End", "Score(not used)", "Strand",

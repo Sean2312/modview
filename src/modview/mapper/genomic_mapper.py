@@ -1,17 +1,16 @@
 import polars as pl
-
 from dataclasses import dataclass
-from modview.core.models import BedFile
-from modview.reference.gencode_genome import GencodeGenomeReference
+from modview.core.models import BedFile, BamFile
+from modview.reader.gtf_reader.gencode_gtf_reader import GencodeGTFReader
 
 @dataclass
 class GenomicMapper:
     
     def map(
         self,
-        samples: dict[str, BedFile], 
-        reference: GencodeGenomeReference
-    ) -> list[BedFile]:
+        samples: dict[str, BedFile | BamFile], 
+        reference: GencodeGTFReader
+    ) -> list[BedFile | BamFile]:
         mapped_files = []
         for name, bedfile in samples.items():
             try:
@@ -45,4 +44,3 @@ class GenomicMapper:
             raise ValueError("No sample successfully mapped to target")
 
         return mapped_files
-    

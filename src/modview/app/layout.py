@@ -36,10 +36,9 @@ def create_layout(fig, modview):
                     id="modview-graph",
                     figure=fig,
                     clear_on_unhover=True,
-                    style={"height": "95vh"},
-                    config={"displaylogo": False}
+                    config={"displaylogo": False, "responsive": False}
                 ),
-                style={"padding": "0"}
+                style={"padding": "0", "overflow": "auto"}
             ),
             dcc.Store(
                 id="range-store",
@@ -95,7 +94,8 @@ def _header(modview):
                 style={"display": "flex", "alignItems": "center", "gap": "10px"},
                 children=[
                     html.Span(
-                        f"{modview.chromosome}:{modview.start:,}–{modview.end:,}",
+                        f"{modview.chromosome + ":" if modview.start != 0 else ""}{modview.start:,}–{modview.end:,}",
+                        #f"{modview.chromosome}:{modview.start:,}–{modview.end:,}",
                         style={
                             "fontSize": "12px",
                             "color": "#7f8c8d",

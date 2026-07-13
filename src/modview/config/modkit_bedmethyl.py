@@ -20,4 +20,3 @@ class ModkitBedMethyl:
     "19228": ["Cm", "#ff8531"],
     "m": ["m5C", "#ffa600"]
 }
-
