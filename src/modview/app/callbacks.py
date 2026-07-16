@@ -3,8 +3,12 @@ import plotly.graph_objects as go
 from dash import callback, Input, Output, State, no_update
 from modview.config.view import View
 
-def register_callbacks(app, modview, mapped):
-
+def register_callbacks(app, state):
+    """Registers the plot screen's interactivity callbacks once at app
+    startup. Each callback reads modview/mapped off `state` at call time
+    (rather than closing over fixed values) since the pipeline they belong
+    to isn't built yet when this function runs — it's populated later by
+    the run-analysis callback, and replaced on every subsequent run."""
 
     # Button -> update store
     @app.callback(
@@ -20,6 +24,7 @@ def register_callbacks(app, modview, mapped):
     )
 
     def apply_inputs(_, start, end, stored_range):
+        modview = state.modview
         current_start = stored_range["start"]
         current_end = stored_range["end"]
         start = start if start is not None else current_start
@@ -43,6 +48,7 @@ def register_callbacks(app, modview, mapped):
     )
 
     def graph_relayout(relayout):
+        modview = state.modview
         if not relayout:
             return no_update, no_update
 
@@ -66,6 +72,7 @@ def register_callbacks(app, modview, mapped):
     )
 
     def update_figure(range_data, fig_dict):
+        modview, mapped = state.modview, state.mapped
         if not range_data:
             return no_update
 
@@ -137,4 +144,5 @@ def register_callbacks(app, modview, mapped):
     )
 
     def reset(reset):
+        modview = state.modview
         return{"start": modview.start, "end": modview.end}, ""

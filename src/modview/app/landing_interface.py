@@ -223,6 +223,17 @@ RUN_BUTTON_STYLE = {
     "alignSelf": "center"
 }
 
+RUN_ERROR_STYLE = {
+    "color": "#e74c3c",
+    "fontFamily": "'DM Mono', 'Courier New', monospace",
+    "fontWeight": "600",
+    "fontSize": "12px",
+    "textAlign": "center",
+    "marginTop": "8px",
+    "minHeight": "16px",
+    "flex": "0 0 auto",
+}
+
 # ---------------------------------------------------------------------------
 # Accent + panel styling
 # ---------------------------------------------------------------------------
@@ -329,6 +340,11 @@ def panel_header(text: str) -> dict:
 # Layout
 # ---------------------------------------------------------------------------
 
+def _default_tab_content():
+    from modview.app.landing_callbacks import _genomic_form
+    return _genomic_form()
+
+
 def create_config_layout():
     return html.Div(
         style={
@@ -385,12 +401,44 @@ def create_config_layout():
                                             "display": "flex",
                                             "flexDirection": "column",
                                         },
+                                        # Pre-rendered with the default ("genomic") tab's
+                                        # fields rather than left empty. Deferred import:
+                                        # landing_callbacks imports from this module, so a
+                                        # top-level import back would be circular; this one
+                                        # only runs once both modules are fully loaded.
+                                        # Without this, run-button's own State fields
+                                        # (file-type, target-value, ...) briefly don't exist
+                                        # yet on first paint, since they'd otherwise only
+                                        # appear after the alignment-tabs callback round-trip.
+                                        children=_default_tab_content(),
                                     ),
                                     html.Button(
                                         "Run analysis",
                                         id="run-button",
                                         n_clicks=0,
                                         style=RUN_BUTTON_STYLE,
+                                    ),
+                                    # dcc.Loading watches its children's own
+                                    # callback Outputs; run-error-message is
+                                    # one of run_analysis's two Outputs, so
+                                    # wrapping it here ties the spinner to
+                                    # that callback's in-flight duration.
+                                    # fullscreen=True renders it centered
+                                    # over the whole viewport regardless of
+                                    # this div's own (small) size.
+                                    dcc.Loading(
+                                        fullscreen=True,
+                                        type="circle",
+                                        color="#2c3e50",
+                                        overlay_style={
+                                            "visibility": "visible",
+                                            "filter": "blur(3px)",
+                                            "backgroundColor": "rgba(247,248,250,0.6)",
+                                        },
+                                        children=html.Div(
+                                            id="run-error-message",
+                                            style=RUN_ERROR_STYLE,
+                                        ),
                                     ),
                                 ],
                             ),

@@ -1,5 +1,6 @@
 from dash import html, dcc, Input, Output
 from modview.app.landing_interface import create_config_layout
+from modview.app.layout import create_layout
 
 
 def create_main_layout():
@@ -15,44 +16,12 @@ def create_main_layout():
     )
 
 
-def register_router_callbacks(app):
+def register_router_callbacks(app, state):
     @app.callback(
         Output("screen-container", "children"),
         Input("screen-store", "data"),
     )
     def render_screen(screen):
-        if screen == "plot":
-            return _plot_placeholder()
+        if screen == "plot" and state.modview is not None:
+            return create_layout(state.fig, state.modview)
         return create_config_layout()
-
-    @app.callback(
-        Output("screen-store", "data"),
-        Input("run-button", "n_clicks"),
-        prevent_initial_call=True,
-    )
-    def go_to_plot(n_clicks):
-        return "plot"
-
-
-def _plot_placeholder():
-    return html.Div(
-        style={
-            "display": "flex",
-            "flexDirection": "column",
-            "alignItems": "center",
-            "justifyContent": "center",
-            "height": "100vh",
-            "gap": "12px",
-            "fontFamily": "'DM Mono', 'Courier New', monospace",
-        },
-        children=[
-            html.Span(
-                "Pipeline wiring not connected yet",
-                style={"fontSize": "16px", "fontWeight": "700", "color": "#2c3e50"},
-            ),
-            html.Span(
-                "This is where the real plot (create_layout + your pipeline output) will render.",
-                style={"fontSize": "13px", "color": "#7f8c8d"},
-            ),
-        ],
-    )
