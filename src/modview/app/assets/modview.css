@@ -236,6 +236,18 @@
 #file-browser-overlay.open {
     display: flex !important;
 }
+
+#format-help-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: rgba(0,0,0,0.55);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+}
+#format-help-overlay.open {
+    display: flex !important;
+}
 .browser-row {
     padding: 8px 10px;
     cursor: pointer;
@@ -253,6 +265,14 @@
 .browse-btn:hover {
     filter: brightness(1.15);
     transform: translateY(-1px);
+}
+
+.help-btn {
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+.help-btn:hover {
+    color: #FF8811 !important;
+    border-color: #FF8811 !important;
 }
 
 #run-button {

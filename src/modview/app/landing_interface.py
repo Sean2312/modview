@@ -405,6 +405,10 @@ def create_config_layout():
             dcc.Store(id="browser-dir-store", data=None),
             dcc.Store(id="browser-selected-store", data=[]),
             create_file_browser_modal(),
+
+            # -- grouped-file-paths format help modal + its state --
+            dcc.Store(id="format-help-open-store", data=False),
+            create_group_format_help_modal(),
         ],
     )
 
@@ -473,6 +477,26 @@ TRANSCRIPTOMIC_BROWSE_BUTTON_STYLE = {
     "color": "#ffffff",
 }
 
+# Small circular "?" button that sits next to a field label and opens a
+# help popup (e.g. the grouped-file-paths format guide).
+HELP_BUTTON_STYLE = {
+    "display": "inline-flex",
+    "alignItems": "center",
+    "justifyContent": "center",
+    "width": "16px",
+    "height": "16px",
+    "borderRadius": "50%",
+    "border": "1.5px solid #7f8c8d",
+    "color": "#7f8c8d",
+    "backgroundColor": "transparent",
+    "fontSize": "10px",
+    "fontWeight": "700",
+    "fontFamily": "'DM Mono', 'Courier New', monospace",
+    "cursor": "pointer",
+    "padding": "0",
+    "lineHeight": "1",
+}
+
 
 def create_file_browser_modal():
     return html.Div(
@@ -533,6 +557,75 @@ def create_file_browser_modal():
                         id="browser-add-button",
                         style={**BROWSE_BUTTON_STYLE, "marginLeft": "0", "marginTop": "10px", "width": "100%"},
                     ),
+                ],
+            ),
+        ],
+    )
+
+
+def create_group_format_help_modal():
+    """Step-by-step guide for grouping sample file paths by condition,
+    e.g. [HEK] / [UHRR] headers with a blank line between groups."""
+    step_style = {"marginBottom": "6px", "lineHeight": "1.5"}
+    example_style = {
+        "backgroundColor": "#283044",
+        "border": f"1px solid {ACCENT_COLOR}",
+        "borderRadius": "8px",
+        "padding": "10px 14px",
+        "marginTop": "10px",
+        "fontSize": "12px",
+        "whiteSpace": "pre",
+        "color": "#ffffff",
+    }
+    return html.Div(
+        id="format-help-overlay",
+        style={"display": "none"},
+        children=[
+            html.Div(
+                style={
+                    "backgroundColor": "#1a1f2e",
+                    "borderRadius": "12px",
+                    "padding": "20px",
+                    "width": "480px",
+                    "maxHeight": "70vh",
+                    "overflowY": "auto",
+                    "display": "flex",
+                    "flexDirection": "column",
+                    "color": "#ffffff",
+                    "fontFamily": "'DM Mono', 'Courier New', monospace",
+                },
+                children=[
+                    html.Div(
+                        style={
+                            "display": "flex", "justifyContent": "space-between",
+                            "alignItems": "center", "marginBottom": "10px",
+                        },
+                        children=[
+                            html.Span(
+                                "Grouping files by condition",
+                                style={"fontSize": "13px", "fontWeight": "700", "letterSpacing": "0.05em"},
+                            ),
+                            html.Button(
+                                "✕", id="format-help-close-button",
+                                style={
+                                    "background": "none", "border": "none",
+                                    "color": "#ffffff", "cursor": "pointer",
+                                    "fontSize": "16px", "marginLeft": "10px",
+                                },
+                            ),
+                        ],
+                    ),
+                    html.Ol(
+                        style={"fontSize": "12px", "paddingLeft": "18px", "margin": "0"},
+                        children=[
+                            html.Li("Click “Browse…” to add files, or paste absolute paths directly.", style=step_style),
+                            html.Li("Start each condition with a header in square brackets, e.g. [HEK].", style=step_style),
+                            html.Li("List that condition's file paths on the lines below it — one per line.", style=step_style),
+                            html.Li("Leave one blank line before the next condition's header.", style=step_style),
+                            html.Li("Repeat for as many conditions as you need — there's no fixed limit.", style=step_style),
+                        ],
+                    ),
+                    html.Div("[HEK]\n/data/sample1\n/data/sample2\n\n[UHRR]\n/data/sample3", style=example_style),
                 ],
             ),
         ],

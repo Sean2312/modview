@@ -1,4 +1,4 @@
-from dash import callback, Input, Output, html, dcc
+from dash import callback, ctx, no_update, Input, Output, html, dcc
 from modview.app.landing_interface import (
     INPUT_STYLE,
     TRANSCRIPTOMIC_INPUT_STYLE,
@@ -17,6 +17,7 @@ from modview.app.landing_interface import (
     BROWSE_BUTTON_STYLE,
     GENOMIC_BROWSE_BUTTON_STYLE,
     TRANSCRIPTOMIC_BROWSE_BUTTON_STYLE,
+    HELP_BUTTON_STYLE,
     INFO_BOX_STYLE,
     INFO_BOX_ICON_STYLE,
 )
@@ -72,6 +73,27 @@ def register_landing_callbacks(app):
             return None
         return html.Span(filename, style=FILE_CHIP_STYLE)
 
+    @app.callback(
+        Output("format-help-open-store", "data"),
+        Input("sample-format-help-button", "n_clicks"),
+        Input("format-help-close-button", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def toggle_format_help(_open_clicks, _close_clicks):
+        triggered = ctx.triggered_id
+        # Re-rendering the form on tab switch remounts this button with
+        # n_clicks=0, which would otherwise re-fire this callback.
+        if not ctx.triggered[0]["value"]:
+            return no_update
+        return triggered == "sample-format-help-button"
+
+    @app.callback(
+        Output("format-help-overlay", "className"),
+        Input("format-help-open-store", "data"),
+    )
+    def toggle_format_help_overlay(is_open):
+        return "open" if is_open else ""
+
 # ---------------------------------------------------------------------------
 # Shared building blocks
 # ---------------------------------------------------------------------------
@@ -106,6 +128,18 @@ def _panel_header(text: str, icon_src: str = None, color: str = GENOMIC_BORDER):
             "borderBottom": f"1px solid {_hex_to_rgba(color, 0.15)}",
             "color": color,
         },
+    )
+
+
+def _label_with_help(text: str, label_style: dict, help_id: str):
+    """A field label with a small "?" button next to it that opens a help
+    popup (see create_group_format_help_modal)."""
+    return html.Div(
+        [
+            html.Label(text, style={**label_style, "marginBottom": "0"}),
+            html.Button("?", id=help_id, n_clicks=0, className="help-btn", title="Format help", style=HELP_BUTTON_STYLE),
+        ],
+        style={"display": "flex", "alignItems": "center", "gap": "6px", "marginBottom": "6px"},
     )
 
 
@@ -221,13 +255,13 @@ def _genomic_form():
                         style={"marginBottom": "12px"},
                     ),
 
-                    html.Label("Upload Your Files Here", style=SUBLABEL_STYLE_LIGHT),
+                    _label_with_help("Upload Your Files Here", SUBLABEL_STYLE_LIGHT, "sample-format-help-button"),
                     _path_input_row(
                         "sample-file-paths",
-                        "One absolute path per line, e.g. /data/sample1",
+                        "e.g.\n[HEK]\n/data/sample1\n/data/sample2\n\n[UHRR]\n/data/sample3",
                         "browse-samples-button",
                         multiline=True,
-                        textarea_height="70px",
+                        textarea_height="115px",
                         browse_style=GENOMIC_BROWSE_BUTTON_STYLE,
                     ),
                 ],
@@ -368,13 +402,13 @@ def _transcriptomic_form():
                         style={"marginBottom": "12px"},
                     ),
 
-                    html.Label("Upload Your Files Here", style=TRANSCRIPTOMIC_SUBLABEL_STYLE),
+                    _label_with_help("Upload Your Files Here", TRANSCRIPTOMIC_SUBLABEL_STYLE, "sample-format-help-button"),
                     _path_input_row(
                         "sample-file-paths",
-                        "One absolute path per line, e.g. /data/sample1",
+                        "e.g.\n[HEK]\n/data/sample1\n/data/sample2\n\n[UHRR]\n/data/sample3",
                         "browse-samples-button",
                         multiline=True,
-                        textarea_height="70px",
+                        textarea_height="115px",
                         browse_style=TRANSCRIPTOMIC_BROWSE_BUTTON_STYLE,
                         input_style=TRANSCRIPTOMIC_INPUT_STYLE,
                     ),
