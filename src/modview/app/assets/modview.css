@@ -1,3 +1,12 @@
+/* Tabs: the "live" dot only shows on the selected tab. */
+.tab-live-dot {
+    opacity: 0;
+}
+
+.tab--selected .tab-live-dot {
+    opacity: 1;
+}
+
 /* First hide ALL buttons */
 .modebar-btn {
     display: none !important;
@@ -84,8 +93,9 @@
 /* --- Landing form: box-style radio options (file type) --- */
 .box-option-group {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
-    width: 100%;
+    width: 50%;
     box-sizing: border-box;
 }
 .box-option-group .dash-options-list-option {
@@ -93,19 +103,21 @@
     align-items: center;
     justify-content: center;
     flex: 1;
-    padding: 12px 14px;
-    border: 1.5px solid #003049;
+    padding: 6px 14px;
+    border: 1.5px solid #7f8c8d;
     border-radius: 8px;
     cursor: pointer;
-    font-size: 13px;
-    color: #003049;
+    font-size: 14px;
+    color: #7f8c8d;
     transition: all 0.15s ease;
     box-sizing: border-box;
     background-color: #ffffff;
+    height: 40px
 }
 .box-option-group .dash-options-list-option:hover {
-    color: #ffb703;
-    transition: scale(1.5)
+    color: #FF8811 !important;
+    border-color: #FF8811 !important;
+    transform: scale(1.03);
 }
 .box-option-group .dash-options-list-option.selected {
     background-color: #003049;
@@ -114,7 +126,40 @@
     font-weight: 700;
 }
 .box-option-group .dash-options-list-option.selected:hover {
-    color: #ffffff;
+    color: #ffffff !important;
+    border-color: #003049;
+}
+/* The hidden radio <input> keeps browser focus after a click until
+   something else is clicked — without this, the browser's default focus
+   tint shows through the label text in the meantime. */
+.box-option-group .dash-options-list-option:focus-within {
+    color: #7f8c8d !important;
+    outline: none;
+}
+.box-option-group .dash-options-list-option.selected:focus-within {
+    color: #ffffff !important;
+}
+
+/* Unselected options stay gray on both tabs — only the selected option
+   picks up the tab's color (navy on genomic, red on transcriptomic).
+   :not(.selected) keeps this from tying (and winning, by source order)
+   against the .selected white-text rule above. */
+.box-option-group.transcriptomic .dash-options-list-option:not(.selected) {
+    color: #7f8c8d;
+    border-color: #7f8c8d;
+}
+.box-option-group.transcriptomic .dash-options-list-option:focus-within {
+    color: #7f8c8d !important;
+}
+/* Transcriptomic tab: selected option uses the tab's red instead of navy. */
+.box-option-group.transcriptomic .dash-options-list-option.selected {
+    background-color: #941c2f;
+    border-color: #941c2f;
+}
+.box-option-group.transcriptomic .dash-options-list-option.selected:hover,
+.box-option-group.transcriptomic .dash-options-list-option.selected:focus-within {
+    color: #ffffff !important;
+    border-color: #941c2f;
 }
 
 /* --- Landing form: pill-style radio options (target type) --- */
@@ -126,17 +171,19 @@
 .pill-option-group .dash-options-list-option {
     display: inline-flex;
     align-items: center;
-    padding: 8px 16px;
-    border: 1.5px solid rgba(0,48,73,0.35);
+    padding: 5px 14px;
+    border: 1.5px solid rgba(127,140,141,0.5);
     border-radius: 999px;
     cursor: pointer;
-    font-size: 12px;
-    color: #003049;
+    font-size: 14px;
+    color: #7f8c8d;
     transition: all 0.15s ease;
     background-color: #ffffff;
 }
 .pill-option-group .dash-options-list-option:hover {
-    color: #ffb703;
+    color: #FF8811 !important;
+    border-color: #FF8811 !important;
+    transform: scale(1.03);
 }
 .pill-option-group .dash-options-list-option.selected {
     background-color: #003049;
@@ -145,7 +192,37 @@
     font-weight: 700;
 }
 .pill-option-group .dash-options-list-option.selected:hover {
-    color: #ffffff;
+    color: #ffffff !important;
+    border-color: #003049;
+}
+.pill-option-group .dash-options-list-option:focus-within {
+    color: #7f8c8d !important;
+    outline: none;
+}
+.pill-option-group .dash-options-list-option.selected:focus-within {
+    color: #ffffff !important;
+}
+
+/* Unselected options stay gray on both tabs — only the selected option
+   picks up the tab's color (navy on genomic, red on transcriptomic).
+   :not(.selected) keeps this from tying (and winning, by source order)
+   against the .selected white-text rule above. */
+.pill-option-group.transcriptomic .dash-options-list-option:not(.selected) {
+    color: #7f8c8d;
+    border-color: rgba(127,140,141,0.5);
+}
+.pill-option-group.transcriptomic .dash-options-list-option:focus-within {
+    color: #7f8c8d !important;
+}
+/* Transcriptomic tab: selected option uses the tab's red instead of navy. */
+.pill-option-group.transcriptomic .dash-options-list-option.selected {
+    background-color: #941c2f;
+    border-color: #941c2f;
+}
+.pill-option-group.transcriptomic .dash-options-list-option.selected:hover,
+.pill-option-group.transcriptomic .dash-options-list-option.selected:focus-within {
+    color: #ffffff !important;
+    border-color: #941c2f;
 }
 
 #file-browser-overlay {
@@ -167,4 +244,24 @@
 }
 .browser-row:hover {
     background-color: rgba(255,255,255,0.08);
+}
+
+/* --- Landing form: gentle hover feedback on buttons --- */
+.browse-btn {
+    transition: filter 0.15s ease, transform 0.15s ease;
+}
+.browse-btn:hover {
+    filter: brightness(1.15);
+    transform: translateY(-1px);
+}
+
+#run-button {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    box-shadow: 0 4px 14px rgba(0,173,14,0.35);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+#run-button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+    box-shadow: 0 6px 18px rgba(0,173,14,0.45);
 }

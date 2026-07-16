@@ -128,6 +128,14 @@ def register_file_browser_callbacks(app):
         if triggered is None:
             return no_update, no_update, no_update, no_update, no_update
 
+        # Re-rendering browser-listing (e.g. after selecting a file) mounts a
+        # fresh batch of dir/file rows, which re-fires this pattern-matching
+        # callback even though nothing was actually clicked. Those mount
+        # events report n_clicks 0 (or an unchanged stale value); only act
+        # on a real click.
+        if not ctx.triggered[0]["value"]:
+            return no_update, no_update, no_update, no_update, no_update
+
         kind, path = triggered.get("kind"), triggered.get("path")
 
         if kind == "dir":

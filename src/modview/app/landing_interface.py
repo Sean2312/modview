@@ -9,23 +9,23 @@ from dash import html, dcc
 
 INPUT_STYLE = {
     "width": "100%",
-    "height": "34px",
+    "height": "28px",
     "padding": "0 10px",
-    "fontSize": "13px",
+    "fontSize": "12px",
     "fontFamily": "'DM Mono', 'Courier New', monospace",
-    "border": "1.5px solid #003049",
+    "border": "1.5px solid #c9cdd3",
     "borderRadius": "8px",
-    "backgroundColor": "#FFFFFF",
-    "color": "#003049",
+    "backgroundColor": "#eceef1",
+    "color": "#000000",
     "outline": "none",
-    "marginBottom": "14px",
+    "marginBottom": "8px",
 }
 
 LABEL_STYLE = {
     "color": "#7f8c8d",
     "fontFamily": "'DM Mono', 'Courier New', monospace",
     "fontWeight": "600",
-    "fontSize": "18px",
+    "fontSize": "16px",
     "letterSpacing": "0.1em",
     "textTransform": "uppercase",
     "marginBottom": "4px",
@@ -38,12 +38,12 @@ LABEL_STYLE_LIGHT = {
 }
 
 SUBLABEL_STYLE_LIGHT = {
-    "color": "#003049",
+    "color": "#7f8c8d",
     "fontFamily": "'DM Mono', 'Courier New', monospace",
     "fontWeight": "600",
-    "fontSize": "11px",
+    "fontSize": "12px",
     "letterSpacing": "0.05em",
-    "marginBottom": "4px",
+    "marginBottom": "6px",
     "display": "block",
 }
 
@@ -73,19 +73,47 @@ GENOMIC_BG = "rgba(255, 255, 255, 0.5)"
 GENOMIC_BORDER = "#003049"
 TRANSCRIPTOMIC_BG = "#941c2f"
 
+# Sublabels re-themed for the transcriptomic tab. Inputs look the same on
+# both tabs (gray background/border, black text), so no red override here.
+TRANSCRIPTOMIC_SUBLABEL_STYLE = {**SUBLABEL_STYLE_LIGHT, "color": "#8A8B92"}
+TRANSCRIPTOMIC_INPUT_STYLE = INPUT_STYLE
+
+
+TAB_BOX_BG = "#eceef1"
+TAB_UNSELECTED_TEXT = "#7f8c8d"
+
+# The gray box that wraps both tabs. Unselected tabs are transparent on top
+# of this, so they blend into the box and read as one piece; only the
+# selected tab's white pill stands out.
+TABS_CONTAINER_STYLE = {
+    "backgroundColor": TAB_BOX_BG,
+    "borderRadius": "12px",
+    "padding": "4px",
+    "display": "flex",
+    "gap": "4px",
+    "border": "none",
+    "flex": "0 0 auto",
+    "marginBottom": "16px",
+    "width": "100%",
+    "boxSizing": "border-box",
+}
+
 
 def _tab_style_unselected():
     return {
         "fontFamily": "'DM Mono', 'Courier New', monospace",
         "fontWeight": "600",
-        "fontSize": "12px",
+        "fontSize": "14px",
         "letterSpacing": "0.05em",
         "textTransform": "uppercase",
-        "padding": "12px 20px",
+        "padding": "8px 16px",
         "border": "none",
-        "borderRadius": "10px 10px 0 0",
-        "backgroundColor": "#eceef1",
-        "color": "#7f8c8d",
+        "borderRadius": "8px",
+        "backgroundColor": "transparent",
+        "color": TAB_UNSELECTED_TEXT,
+        "flex": "1",
+        "textAlign": "center",
+        "boxSizing": "border-box",
     }
 
 
@@ -93,14 +121,17 @@ def _tab_style_selected(color):
     return {
         "fontFamily": "'DM Mono', 'Courier New', monospace",
         "fontWeight": "700",
-        "fontSize": "12px",
+        "fontSize": "14px",
         "letterSpacing": "0.05em",
         "textTransform": "uppercase",
-        "padding": "12px 20px",
+        "padding": "8px 16px",
         "border": "none",
-        "borderRadius": "10px 10px 0 0",
-        "backgroundColor": color,
-        "color": "#ffffff",
+        "borderRadius": "8px",
+        "backgroundColor": "#ffffff",
+        "color": color,
+        "flex": "1",
+        "textAlign": "center",
+        "boxSizing": "border-box",
     }
 
 
@@ -110,40 +141,84 @@ TRANSCRIPTOMIC_TAB_STYLE = _tab_style_unselected()
 TRANSCRIPTOMIC_TAB_SELECTED_STYLE = _tab_style_selected(TRANSCRIPTOMIC_BG)
 
 
+def _tab_label(text: str):
+    """A tab label with a small "live" dot before the text. The dot uses
+    currentColor, so it takes on the tab's own text color; it's only shown
+    when the tab is selected (see .tab-live-dot in modview.css)."""
+    return html.Span(
+        [
+            html.Span(
+                className="tab-live-dot",
+                style={
+                    "display": "inline-block",
+                    "width": "7px",
+                    "height": "7px",
+                    "borderRadius": "50%",
+                    "backgroundColor": "currentColor",
+                    "marginRight": "6px",
+                    "flex": "0 0 auto",
+                }
+            ),
+            text,
+        ],
+        style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center"},
+    )
+
+
 # ---------------------------------------------------------------------------
-# Card (form background) — squared corner flush against the active tab.
-# Laid out as a flex column so it can stretch to fill the space left
-# available beneath the tabs without the page needing to scroll.
+# Form wrapper — invisible; it only lays the sections out in a column with a
+# gap between them. Each section draws its own box (see _section_box_style
+# below) instead of the form having one shared box. No overflow/minHeight
+# clamp — if the sections don't fit the viewport, the page scrolls rather
+# than this wrapper scrolling internally.
 # ---------------------------------------------------------------------------
 
 CARD_STYLE = {
-    "borderRadius": "0 0 10px 10px",
-    "padding": "24px",
     "display": "flex",
     "flexDirection": "column",
     "gap": "16px",
     "flex": "1",
-    "minHeight": "0",
+    "padding": "4px 2px",
 }
+
+
+def _section_box_style(color):
+    """Style for one form section (Input Files, Filters, ...): its own
+    white box with a color-matched border, separated from its siblings by
+    CARD_STYLE's gap rather than sitting inside one shared card."""
+    return {
+        "flex": "0 0 auto",
+        "display": "flex",
+        "flexDirection": "column",
+        "backgroundColor": "#ffffff",
+        "border": f"2px solid {color}",
+        "borderRadius": "10px",
+        "padding": "14px 16px",
+        "boxShadow": "0 6px 16px rgba(0,0,0,0.12)",
+    }
+
+
+GENOMIC_SECTION_STYLE = _section_box_style(GENOMIC_BORDER)
+TRANSCRIPTOMIC_SECTION_STYLE = _section_box_style(TRANSCRIPTOMIC_BG)
 
 # ---------------------------------------------------------------------------
 # Run button — lives outside the colored card, full width, green
 # ---------------------------------------------------------------------------
 
 RUN_BUTTON_STYLE = {
-    "width": "25%",
-    "height": "50px",
+    "width": "60%",
+    "height": "38px",
     "backgroundColor": "#00AD0E",
     "color": "#ffffff",
     "border": "none",
     "borderRadius": "30px",
     "fontFamily": "'DM Mono', 'Courier New', monospace",
     "fontWeight": "700",
-    "fontSize": "13px",
+    "fontSize": "12px",
     "letterSpacing": "0.08em",
     "textTransform": "uppercase",
     "cursor": "pointer",
-    "marginTop": "16px",
+    "marginTop": "10px",
     "flex": "0 0 auto",
     "alignSelf": "center"
 }
@@ -152,18 +227,17 @@ RUN_BUTTON_STYLE = {
 # Accent + panel styling
 # ---------------------------------------------------------------------------
 
-ACCENT_COLOR = "#ffb703"
+ACCENT_COLOR = "#FF8811"
 
 PANEL_STYLE = {
     "backgroundColor": "#eceef1",
     "border": f"1.5px solid {GENOMIC_BORDER}",
     "borderRadius": "12px",
-    "padding": "18px 20px",
+    "padding": "10px 14px",
 }
 
-# A panel that should stretch to fill the height of its flex row (used for
-# the Input Files / Filters / Reference panels so the two side-by-side
-# blocks end up the same height).
+# A panel that should stretch to fill the height of its flex row (used when
+# panels sit side by side and should end up the same height).
 PANEL_STYLE_FILL = {
     **PANEL_STYLE,
     "flex": "1",
@@ -173,36 +247,77 @@ PANEL_STYLE_FILL = {
     "overflowY": "auto",
 }
 
+# A section sized to its own content, stacked linearly with siblings (used
+# for the Input Files / Filters / Reference / Target sections). No box —
+# the fields sit directly on the form div's own background. Never shrinks
+# below its content's natural size — if everything doesn't fit, the form
+# (CARD_STYLE) scrolls instead of squeezing sections into each other.
+PANEL_STYLE_AUTO = {
+    "flex": "0 0 auto",
+    "display": "flex",
+    "flexDirection": "column",
+}
+
 # Small inline warning/info banner (e.g. shown below the Filters header).
 INFO_BOX_STYLE = {
     "position": "relative",
     "backgroundColor": "rgba(255, 183, 3, 0.15)",
     "border": f"1px solid {ACCENT_COLOR}",
     "borderRadius": "8px",
-    "padding": "10px 12px 10px 34px",
-    "marginBottom": "14px",
+    "padding": "6px 10px 6px 30px",
+    "marginBottom": "12px",
     "fontFamily": "'DM Mono', 'Courier New', monospace",
-    "fontSize": "11px",
-    "lineHeight": "1.5",
-    "color": GENOMIC_BORDER,
+    "fontSize": "12px",
+    "lineHeight": "1.4",
+    "color": "#FF8811",
 }
 
 INFO_BOX_ICON_STYLE = {
     "position": "absolute",
-    "top": "10px",
-    "left": "10px",
-    "width": "16px",
-    "height": "16px",
+    "top": "6px",
+    "left": "8px",
+    "width": "14px",
+    "height": "14px",
     "borderRadius": "50%",
     "backgroundColor": ACCENT_COLOR,
     "color": "#ffffff",
-    "fontSize": "11px",
+    "fontSize": "10px",
     "fontWeight": "700",
     "fontFamily": "'DM Mono', 'Courier New', monospace",
     "display": "flex",
     "alignItems": "center",
     "justifyContent": "center",
     "lineHeight": "1",
+}
+
+# ---------------------------------------------------------------------------
+# Left form panel — the picture (set on the page background) shows through
+# everywhere else, so no separate right-hand element is needed.
+# ---------------------------------------------------------------------------
+
+LEFT_HALF_STYLE = {
+    # Fluid width: shrinks with the viewport down to a floor (so fields
+    # never get cramped/overlapping) and grows up to a cap (so it doesn't
+    # dominate very wide screens). Below the floor, the panel simply claims
+    # a larger share of a small window instead of shrinking further.
+    "width": "clamp(600px, 32vw, 560px)",
+    "flex": "0 0 auto",
+    "display": "flex",
+    "flexDirection": "column",
+    "backgroundColor": "rgba(247, 248, 250, 0)",
+    "boxSizing": "border-box",
+    "margin": "24px 0",
+}
+
+# The form content stacked inside the left panel. No minHeight:0/overflow
+# clamp here — content is left free to grow so the page scrolls instead of
+# this panel scrolling internally.
+LEFT_CONTENT_STYLE = {
+    "flex": "1",
+    "display": "flex",
+    "flexDirection": "column",
+    "padding": "14px 20px 16px",
+    "boxSizing": "border-box",
 }
 
 
@@ -218,65 +333,72 @@ def create_config_layout():
     return html.Div(
         style={
             "width": "100%",
-            "height": "100vh",
-            "overflow": "hidden",
+            "minHeight": "100vh",
             "backgroundColor": "#f7f8fa",
             "backgroundImage": "url('/assets/modview_landscape.png')",
             "backgroundSize": "cover",
             "backgroundPosition": "center",
             "backgroundRepeat": "no-repeat",
+            "backgroundAttachment": "fixed",
             "fontFamily": "'DM Mono', 'Courier New', monospace",
             "display": "flex",
             "flexDirection": "column",
         },
         children=[
+            # -- Header: spans the full width of the screen --------------
             _config_header(),
+
+            # -- Body: the form panel is centered; the picture shows
+            # through everywhere else. If the form is taller than the
+            # viewport, the page scrolls (no minHeight:0/overflow clamp
+            # here) rather than the form scrolling internally. -----------
             html.Div(
-                style={
-                    "maxWidth": "1100px",
-                    "width": "100%",
-                    "margin": "0 auto",
-                    "padding": "0 20px 20px",
-                    "flex": "1",
-                    "minHeight": "0",
-                    "display": "flex",
-                    "flexDirection": "column",
-                },
+                style={"flex": "1", "display": "flex", "flexDirection": "row", "justifyContent": "center"},
                 children=[
-                    dcc.Tabs(
-                        id="alignment-tabs",
-                        value="genomic",
-                        style={"borderBottom": "none", "flex": "0 0 auto"},
+                    html.Div(
+                        style=LEFT_HALF_STYLE,
                         children=[
-                            dcc.Tab(
-                                label="Genomic", value="genomic",
-                                style=GENOMIC_TAB_STYLE,
-                                selected_style=GENOMIC_TAB_SELECTED_STYLE,
-                            ),
-                            dcc.Tab(
-                                label="Transcriptomic", value="transcriptomic",
-                                style=TRANSCRIPTOMIC_TAB_STYLE,
-                                selected_style=TRANSCRIPTOMIC_TAB_SELECTED_STYLE,
+                            html.Div(
+                                style=LEFT_CONTENT_STYLE,
+                                children=[
+                                    dcc.Tabs(
+                                        id="alignment-tabs",
+                                        value="genomic",
+                                        style=TABS_CONTAINER_STYLE,
+                                        children=[
+                                            dcc.Tab(
+                                                label=_tab_label("Genomic"), value="genomic",
+                                                style=GENOMIC_TAB_STYLE,
+                                                selected_style=GENOMIC_TAB_SELECTED_STYLE,
+                                            ),
+                                            dcc.Tab(
+                                                label=_tab_label("Transcriptomic"), value="transcriptomic",
+                                                style=TRANSCRIPTOMIC_TAB_STYLE,
+                                                selected_style=TRANSCRIPTOMIC_TAB_SELECTED_STYLE,
+                                            ),
+                                        ],
+                                    ),
+                                    html.Div(
+                                        id="config-tab-content",
+                                        style={
+                                            "flex": "1",
+                                            "display": "flex",
+                                            "flexDirection": "column",
+                                        },
+                                    ),
+                                    html.Button(
+                                        "Run analysis",
+                                        id="run-button",
+                                        n_clicks=0,
+                                        style=RUN_BUTTON_STYLE,
+                                    ),
+                                ],
                             ),
                         ],
                     ),
-                    html.Div(
-                        id="config-tab-content",
-                        style={
-                            "flex": "1",
-                            "minHeight": "0",
-                            "display": "flex",
-                            "flexDirection": "column",
-                        },
-                    ),
-                    html.Button(
-                        "Run analysis",
-                        id="run-button",
-                        n_clicks=0,
-                        style=RUN_BUTTON_STYLE,
-                    ),
                 ],
             ),
+
             # -- file browser modal + its state --
             dcc.Store(id="browser-open-store", data=False),
             dcc.Store(id="browser-target-store", data=None),
@@ -293,27 +415,26 @@ def _config_header():
             "display": "flex",
             "alignItems": "baseline",
             "gap": "14px",
-            "padding": "24px 28px",
+            "padding": "12px 20px",
             "borderBottom": "2px solid #2c3e50",
             "backgroundColor": "#ffffff",
-            "marginBottom": "20px",
             "flex": "0 0 auto",
         },
         children=[
             html.Span(
                 "modview",
                 style={
-                    "fontSize": "22px", "fontWeight": "700",
+                    "fontSize": "18px", "fontWeight": "700",
                     "letterSpacing": "0.05em", "textTransform": "uppercase",
                     "color": "#2c3e50",
                     "fontFamily": "'DM Mono', 'Courier New', monospace",
                 },
             ),
-            html.Span("//", style={"color": "#bdc3c7", "fontSize": "22px"}),
+            html.Span("//", style={"color": "#bdc3c7", "fontSize": "18px"}),
             html.Span(
                 "configure analysis",
                 style={
-                    "fontSize": "15px", "color": "#7f8c8d",
+                    "fontSize": "13px", "color": "#7f8c8d",
                     "fontFamily": "'DM Mono', 'Courier New', monospace",
                 },
             ),
@@ -321,14 +442,14 @@ def _config_header():
     )
 
 BROWSE_BUTTON_STYLE = {
-    "height": "34px",
-    "padding": "0 14px",
+    "height": "28px",
+    "padding": "0 12px",
     "backgroundColor": "rgba(255,255,255,0.1)",
     "border": "1px solid #003049",
     "borderRadius": "8px",
     "color": "#ffffff",
     "fontFamily": "'DM Mono', 'Courier New', monospace",
-    "fontSize": "12px",
+    "fontSize": "11px",
     "cursor": "pointer",
     "marginLeft": "8px",
     "whiteSpace": "nowrap",
@@ -339,9 +460,17 @@ BROWSE_BUTTON_STYLE = {
 # navy-on-white treatment instead of white-on-dark.
 GENOMIC_BROWSE_BUTTON_STYLE = {
     **BROWSE_BUTTON_STYLE,
-    "backgroundColor": "#ffffff",
-    "border": f"1px solid {GENOMIC_BORDER}",
-    "color": GENOMIC_BORDER,
+    "backgroundColor": "#003049",
+    "border": f"1px solid #ffffff",
+    "color": "#ffffff",
+}
+
+# Same shape, transcriptomic-tab red instead of genomic navy.
+TRANSCRIPTOMIC_BROWSE_BUTTON_STYLE = {
+    **BROWSE_BUTTON_STYLE,
+    "backgroundColor": TRANSCRIPTOMIC_BG,
+    "border": f"1px solid #ffffff",
+    "color": "#ffffff",
 }
 
 
