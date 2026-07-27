@@ -35,7 +35,7 @@ Tools like [modkit](https://github.com/nanoporetech/modkit) produce per-base mod
 
 ## Screenshots
 
-> Drop the corresponding image files into `docs/images/` — the paths below are already wired up.
+> Screenshots follwing soon.
 
 | Genomic input configuration | Transcriptomic input configuration |
 | --- | --- |
