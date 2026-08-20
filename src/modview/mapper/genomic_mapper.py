@@ -21,7 +21,7 @@ class GenomicMapper:
                         [
                             pl.col("Chromosome") == pl.col("Chromosome_right"),
                             pl.col("Start") >= pl.col("Start_right"),
-                            pl.col("End") < pl.col("End_right")  
+                            pl.col("End") <= pl.col("End_right")
                         ]
                     )
                     .unique(subset=["Chromosome", "Start", "End", "Modified_Base_Code"])

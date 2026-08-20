@@ -73,14 +73,14 @@ class BedPipelineGenomic(BasePipeline):
                 sample.dataframe = sample.dataframe.filter(
                     (pl.col("Chromosome") == region.chromosome) &
                     (pl.col("Start") >= region.start) &
-                    (pl.col("End") < region.end) &
+                    (pl.col("End") <= region.end) &
                     (pl.col("Strand") == region.strand)
                 )
-            else: 
+            else:
                 sample.dataframe = sample.dataframe.filter(
                     (pl.col("Chromosome") == region.chromosome) &
                     (pl.col("Start") >= region.start) &
-                    (pl.col("End") < region.end)  
+                    (pl.col("End") <= region.end)
                 )
     
     def _map(self) -> "BedPipelineGenomic":
