@@ -30,9 +30,9 @@ def register_callbacks(app, state):
         start = start if start is not None else current_start
         end = end if end is not None else current_end
 
-        if not (modview.start <= start <= modview.end):
+        if not (modview.start + 1 <= start <= modview.end):
             return(no_update, current_start, current_end, "Start is outside target range")
-        if not (modview.start <= end <= modview.end):
+        if not (modview.start + 1 <= end <= modview.end):
             return(no_update, current_start, current_end, "End is outside target range")
         if start >= end:
             return(no_update, current_start, current_start, "Start must be smaller than end")
@@ -58,7 +58,7 @@ def register_callbacks(app, state):
         elif "xaxis.range" in relayout:
             start, end = int(relayout["xaxis.range"][0]), int(relayout["xaxis.range"][1])
         elif "xaxis.autorange" in relayout:
-            return {"start": modview.start, "end": modview.end}, ""
+            return {"start": modview.start + 1, "end": modview.end}, ""
         else:
             return no_update, no_update
         
@@ -90,10 +90,12 @@ def register_callbacks(app, state):
         }
 
         if window <= View.WINDOW_SIZE:
-            offset_start = start - modview.start
-            offset_end = end - modview.start      
+            # start/end are 1-based inclusive (same convention as the axis labels);
+            # modview.sequence is a 0-based buffer whose index 0 is modview.start + 1.
+            offset_start = start - modview.start - 1
+            offset_end = end - modview.start
             window_seq = modview.sequence[offset_start:offset_end]
-            x_positions = list(range(start, end))
+            x_positions = list(range(start, end + 1))
 
             fig.add_trace(go.Scatter(
                 x=x_positions,
@@ -145,4 +147,4 @@ def register_callbacks(app, state):
 
     def reset(reset):
         modview = state.modview
-        return{"start": modview.start, "end": modview.end}, ""
+        return{"start": modview.start + 1, "end": modview.end}, ""

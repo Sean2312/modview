@@ -40,8 +40,8 @@ class TargetPlotGenomicBed(BasePlot):
         condition_colors = self._build_condition_colors()
  
         self.fig.update_xaxes(
-            range=[self.modview.start, self.modview.end],
-            minallowed=self.modview.start,
+            range=[self.modview.start + 1, self.modview.end],
+            minallowed=self.modview.start + 1,
             maxallowed=self.modview.end,
             showgrid=False,
             row=self._target_row, col=1
@@ -58,7 +58,7 @@ class TargetPlotGenomicBed(BasePlot):
             color = condition_colors[bedfile.condition]
  
             self.fig.update_xaxes(
-                minallowed=self.modview.start,
+                minallowed=self.modview.start + 1,
                 maxallowed=self.modview.end,
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128,128,128,0.1)",
@@ -104,7 +104,7 @@ class TargetPlotGenomicBam(TargetPlotGenomicBed):
     def _draw_coverage_track(self, bamfile, row: int, reverse: bool = False) -> None:
         start = self.modview.start
         end = self.modview.end
-        coverage_x = list(range(start, end))
+        coverage_x = list(range(start + 1, end + 1))  # BED 0-based -> 1-based (IGV-style) display
         coverage_y = bamfile.coverage
 
         if reverse:
@@ -136,8 +136,8 @@ class TargetPlotGenomicBam(TargetPlotGenomicBed):
         condition_colors = self._build_condition_colors()
 
         self.fig.update_xaxes(
-            range=[self.modview.start, self.modview.end],
-            minallowed=self.modview.start,
+            range=[self.modview.start + 1, self.modview.end],
+            minallowed=self.modview.start + 1,
             maxallowed=self.modview.end,
             showgrid=False,
             row=self._target_row, col=1
@@ -160,7 +160,7 @@ class TargetPlotGenomicBam(TargetPlotGenomicBed):
             color = condition_colors[bamfile.condition]
 
             self.fig.update_xaxes(
-                minallowed=self.modview.start,
+                minallowed=self.modview.start + 1,
                 maxallowed=self.modview.end,
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128,128,128,0.1)",

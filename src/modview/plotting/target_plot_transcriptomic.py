@@ -10,7 +10,7 @@ class TargetPlotTranscriptomicBed(TargetPlotGenomicBed):
         # draw backbone across full transcript
         self.fig.add_shape(
             type="rect",
-            x0=0, x1=transcript_len,
+            x0=1, x1=transcript_len,  # 0-based -> 1-based (IGV-style) display
             y0=-1, y1=1,
             fillcolor=self.TARGET_COLOR,
             line=dict(width=0),
@@ -30,7 +30,7 @@ class TargetPlotTranscriptomicBed(TargetPlotGenomicBed):
             exon_len = exon.end - exon.start
             self.fig.add_shape(
                 type="rect",
-                x0=offset, x1=offset + exon_len,
+                x0=offset + 1, x1=offset + exon_len,  # same
                 y0=-2, y1=2,
                 fillcolor=self.EXON_COLOR,
                 line=dict(width=0),
@@ -57,8 +57,8 @@ class TargetPlotTranscriptomicBed(TargetPlotGenomicBed):
         transcript_len = len(self.modview.sequence)
 
         self.fig.update_xaxes(
-            range=[0, transcript_len],
-            minallowed=0,
+            range=[1, transcript_len],
+            minallowed=1,
             maxallowed=transcript_len,
             showgrid=False,
             row=self._target_row, col=1
@@ -75,7 +75,7 @@ class TargetPlotTranscriptomicBed(TargetPlotGenomicBed):
             color = condition_colors[bedfile.condition]
 
             self.fig.update_xaxes(
-                minallowed=0,
+                minallowed=1,
                 maxallowed=transcript_len,
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128,128,128,0.1)",
@@ -124,7 +124,7 @@ class TargetPlotTranscriptomicBam(TargetPlotTranscriptomicBed):
     def _draw_coverage_track(self, bamfile, row: int, reverse: bool = False) -> None:
         start = self.modview.start
         end = self.modview.end
-        coverage_x = list(range(start, end))
+        coverage_x = list(range(start + 1, end + 1))  # 0-based -> 1-based (IGV-style) display
         coverage_y = bamfile.coverage
 
         if reverse:
@@ -158,8 +158,8 @@ class TargetPlotTranscriptomicBam(TargetPlotTranscriptomicBed):
         transcript_len = len(self.modview.sequence)
 
         self.fig.update_xaxes(
-            range=[0, transcript_len],
-            minallowed=0,
+            range=[1, transcript_len],
+            minallowed=1,
             maxallowed=transcript_len,
             showgrid=False,
             row=self._target_row, col=1
@@ -182,7 +182,7 @@ class TargetPlotTranscriptomicBam(TargetPlotTranscriptomicBed):
             color = condition_colors[bamfile.condition]
 
             self.fig.update_xaxes(
-                minallowed=0,
+                minallowed=1,
                 maxallowed=transcript_len,
                 showgrid=True,
                 gridwidth=1, gridcolor="rgba(128,128,128,0.1)",

@@ -71,7 +71,7 @@ class BasePlot(ABC):
     def _draw_target_body(self, row: int) -> None:
         self.fig.add_shape(
             type="rect",
-            x0=self.modview.start,
+            x0=self.modview.start + 1,  # BED 0-based -> 1-based (IGV-style) display
             x1=self.modview.end,
             y0=-1, y1=1,
             fillcolor=self.TARGET_COLOR,
@@ -83,7 +83,7 @@ class BasePlot(ABC):
         for exon in exons:
             self.fig.add_shape(
                 type="rect",
-                x0=exon.start,
+                x0=exon.start + 1,  # BED 0-based -> 1-based (IGV-style) display
                 x1=exon.end,
                 y0=-2, y1=2,
                 fillcolor=self.EXON_COLOR,
@@ -115,7 +115,7 @@ class BasePlot(ABC):
             if sub.is_empty():
                 continue
 
-            x = sub["Start"].to_list()
+            x = sub["End"].to_list()  # End == Start + 1: numerically the 1-based (IGV-style) position
             modified_base_code = sub["Modified_Base_Code"].to_list()
             coverage = sub["Score"].to_list()
             modification_freq = sub["Percent_Modified"].to_list()
@@ -169,7 +169,7 @@ class BasePlot(ABC):
 
         if span <= View.WINDOW_SIZE:
             window_sequence = sequence  # already the fetched window; 0-indexed, len == end - start
-            x = list(range(start, end))
+            x = list(range(start + 1, end + 1))  # BED 0-based -> 1-based (IGV-style) display
             string = list(window_sequence)
             color = [View.NUCLEOTIDE_COLORS[i] for i in window_sequence]
 
@@ -184,7 +184,7 @@ class BasePlot(ABC):
                 showlegend=False, name="__sequence__"
             ), row=sequence_row, col=1)
         else:
-            midpoint = start + span / 2
+            midpoint = start + 1 + span / 2
             self.fig.add_trace(go.Scatter(
                 x=[midpoint], y=[0],
                 mode="text",
@@ -194,7 +194,7 @@ class BasePlot(ABC):
             ), row=sequence_row, col=1)
 
         self.fig.update_xaxes(
-            minallowed=self.modview.start,
+            minallowed=self.modview.start + 1,
             maxallowed=self.modview.end,
         )
 

@@ -20,7 +20,10 @@ class GenomicMapper:
                         reference.reference,
                         [
                             pl.col("Chromosome") == pl.col("Chromosome_right"),
-                            pl.col("Start") >= pl.col("Start_right"),
+                            # Start is BED 0-based, Start_right is raw GTF 1-based;
+                            # compare via End (numerically == 1-based position) to avoid
+                            # dropping the first base of the feature.
+                            pl.col("End") >= pl.col("Start_right"),
                             pl.col("End") <= pl.col("End_right")
                         ]
                     )

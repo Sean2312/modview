@@ -42,7 +42,7 @@ def create_layout(fig, modview):
             ),
             dcc.Store(
                 id="range-store",
-                data={"start": modview.start, "end": modview.end}
+                data={"start": modview.start + 1, "end": modview.end}
             )
         ]
     )
@@ -94,7 +94,7 @@ def _header(modview):
                 style={"display": "flex", "alignItems": "center", "gap": "10px"},
                 children=[
                     html.Span(
-                        f"{modview.chromosome + ":" if modview.start != 0 else ""}{modview.start:,}–{modview.end:,}",
+                        f"{modview.chromosome + ":" if modview.start != 0 else ""}{modview.start + 1:,}–{modview.end:,}",
                         #f"{modview.chromosome}:{modview.start:,}–{modview.end:,}",
                         style={
                             "fontSize": "12px",
@@ -168,7 +168,7 @@ def _controls(modview):
                     dcc.Input(
                         id="start-input",
                         type="number",
-                        value=modview.start,
+                        value=modview.start + 1,
                         style=input_style
                     ),
                     html.Div(
